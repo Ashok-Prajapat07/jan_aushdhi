@@ -1,0 +1,145 @@
+<table class="w-full text-left border-collapse">
+  <thead>
+    <tr class="bg-slate-50/75 border-b border-slate-100 text-slate-400 text-xs font-bold uppercase tracking-wider">
+      <th class="px-6 py-4">Medicine Info</th>
+      <th class="px-6 py-4">Batch Details</th>
+      <th class="px-6 py-4 text-right">MRP</th>
+      <th class="px-6 py-4 text-right">Purchase Price</th>
+      <th class="px-6 py-4 text-right">Selling Price</th>
+      <th class="px-6 py-4 text-right">Margin (%)</th>
+      <th class="px-6 py-4 text-center">Stock</th>
+      <th class="px-6 py-4">Expiry</th>
+      <th class="px-6 py-4 text-center">Actions</th>
+    </tr>
+  </thead>
+  <tbody class="divide-y divide-slate-50 text-sm font-medium text-slate-600">
+    {% for product in products %}
+    <tr class="hover:bg-slate-50/25 transition-colors">
+      <td class="px-6 py-4">
+        <div>
+          <span class="text-slate-900 font-bold block text-base">{{ product.name }}</span>
+          <span class="text-xs text-sky-500 bg-sky-50 px-2 py-0.5 rounded-full inline-block mt-1 font-semibold">{{ product.category.name }}</span>
+          {% if product.brand %}
+            <span class="text-xs text-slate-400 ml-1.5 font-medium">Brand: {{ product.brand }}</span>
+          {% endif %}
+        </div>
+      </td>
+      <td class="px-6 py-4">
+        <div class="text-xs">
+          <p class="text-slate-800 font-bold"><span class="text-slate-400 font-medium">Batch:</span> {{ product.batch_no }}</p>
+          {% if product.hsn_code %}
+            <p class="text-slate-400 font-semibold mt-0.5"><span class="font-medium">HSN:</span> {{ product.hsn_code }}</p>
+          {% endif %}
+        </div>
+      </td>
+      <td class="px-6 py-4 text-right text-slate-900 font-bold">₹{{ product.mrp|floatformat:2 }}</td>
+      <td class="px-6 py-4 text-right text-slate-500">₹{{ product.purchase_price|floatformat:2 }}</td>
+      <td class="px-6 py-4 text-right text-slate-900 font-bold">₹{{ product.selling_price|floatformat:2 }}</td>
+      <td class="px-6 py-4 text-right">
+        <span class="text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full" title="Profit: ₹{{ product.profit_margin_value|floatformat:2 }}">
+          {{ product.profit_margin_percent|floatformat:1 }}%
+        </span>
+      </td>
+      
+      <!-- Current Stock Status -->
+      <td class="px-6 py-4 text-center">
+        <span class="inline-flex items-center justify-center min-w-10 px-2.5 py-1 rounded-lg text-xs font-bold
+          {% if product.current_stock <= 0 %}bg-rose-50 text-rose-600 border border-rose-100
+          {% elif product.is_low_stock %}bg-amber-50 text-amber-600 border border-amber-100
+          {% else %}bg-emerald-50 text-emerald-600 border border-emerald-100{% endif %}">
+          {{ product.current_stock }}
+        </span>
+        {% if product.is_low_stock and product.current_stock > 0 %}
+          <span class="block text-[10px] text-amber-500 font-bold mt-1">Low Stock Limit</span>
+        {% elif product.current_stock <= 0 %}
+          <span class="block text-[10px] text-rose-500 font-bold mt-1">Out of Stock</span>
+        {% endif %}
+      </td>
+      
+      <!-- Expiry Status -->
+      <td class="px-6 py-4">
+        <div>
+          <span class="font-semibold block text-slate-800">{{ product.expiry_date|date:"M Y" }}</span>
+          {% if product.is_expired %}
+            <span class="inline-flex items-center text-[10px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded-sm mt-1">Expired</span>
+          {% elif product.is_near_expiry %}
+            <span class="inline-flex items-center text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-sm mt-1">Near Expiry</span>
+          {% else %}
+            <span class="inline-flex items-center text-[10px] font-bold text-slate-400 bg-slate-50 px-1.5 py-0.5 rounded-sm mt-1">Safe</span>
+          {% endif %}
+        </div>
+      </td>
+      
+      <!-- Actions -->
+      <td class="px-6 py-4 text-center">
+        <div class="inline-flex gap-1.5 justify-center">
+          <a href="{% url 'product_edit' product.pk %}" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 hover:bg-sky-100 transition-colors shadow-2xs" title="Edit Product">
+            <i class="fa-solid fa-pen-to-square text-xs"></i>
+          </a>
+          <a href="{% url 'product_delete' product.pk %}" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors shadow-2xs" title="Delete Product">
+            <i class="fa-solid fa-trash-can text-xs"></i>
+          </a>
+        </div>
+      </td>
+    </tr>
+    {% empty %}
+    <tr>
+      <td colspan="9" class="px-6 py-12 text-center text-slate-300 font-semibold flex items-center justify-center flex-col gap-2">
+        <i class="fa-solid fa-box-open text-4xl mb-1"></i>
+        <span>No Medicines Match the Selected Filters</span>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if page_obj.has_other_pages %}
+<div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs font-semibold text-slate-500">
+  <div>
+    Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} products
+  </div>
+  <div class="flex items-center gap-1">
+    {% if page_obj.has_previous %}
+      <button hx-get="{% url 'product_list' %}?page={{ page_obj.previous_page_number }}"
+              hx-target="#product-table-container"
+              hx-include="[name='search'], [name='category'], [name='stock'], [name='expiry']"
+              class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-colors">
+        <i class="fa-solid fa-angle-left"></i>
+      </button>
+    {% else %}
+      <button class="w-8 h-8 rounded-lg border border-slate-100 bg-white flex items-center justify-center text-slate-300 cursor-not-allowed" disabled>
+        <i class="fa-solid fa-angle-left"></i>
+      </button>
+    {% endif %}
+
+    {% for num in page_obj.paginator.page_range %}
+      {% if num == page_obj.number %}
+        <span class="w-8 h-8 rounded-lg bg-sky-500 text-white flex items-center justify-center font-bold shadow-xs">
+          {{ num }}
+        </span>
+      {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+        <button hx-get="{% url 'product_list' %}?page={{ num }}"
+                hx-target="#product-table-container"
+                hx-include="[name='search'], [name='category'], [name='stock'], [name='expiry']"
+                class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-colors">
+          {{ num }}
+        </button>
+      {% endif %}
+    {% endfor %}
+
+    {% if page_obj.has_next %}
+      <button hx-get="{% url 'product_list' %}?page={{ page_obj.next_page_number }}"
+              hx-target="#product-table-container"
+              hx-include="[name='search'], [name='category'], [name='stock'], [name='expiry']"
+              class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-colors">
+        <i class="fa-solid fa-angle-right"></i>
+      </button>
+    {% else %}
+      <button class="w-8 h-8 rounded-lg border border-slate-100 bg-white flex items-center justify-center text-slate-300 cursor-not-allowed" disabled>
+        <i class="fa-solid fa-angle-right"></i>
+      </button>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+

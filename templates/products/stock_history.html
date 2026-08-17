@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Stock Adjustment Ledger - Jan Aushadhi POS{% endblock %}
+{% block header_title %}Inventory Stock History{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Header Section -->
+  <div class="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+    <div>
+      <h3 class="font-bold text-slate-900 text-base">Adjustment Ledger</h3>
+      <p class="text-xs text-slate-400 mt-0.5">Logs of all manual stock additions or subtractions</p>
+    </div>
+    <a href="{% url 'stock_adjustment' %}" class="bg-sky-500 hover:bg-sky-600 text-white font-semibold py-2.5 px-5 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 flex items-center gap-2 text-sm">
+      <i class="fa-solid fa-sliders"></i> New Adjustment
+    </a>
+  </div>
+
+  <!-- History Table Grid -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-50/75 border-b border-slate-100 text-slate-400 text-xs font-bold uppercase tracking-wider">
+            <th class="px-6 py-4">Date & Time</th>
+            <th class="px-6 py-4">Medicine Product</th>
+            <th class="px-6 py-4">Batch Number</th>
+            <th class="px-6 py-4 text-center">Operation</th>
+            <th class="px-6 py-4 text-center">Quantity</th>
+            <th class="px-6 py-4">Reason Details</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-50 text-sm font-medium text-slate-600">
+          {% for adj in adjustments %}
+          <tr class="hover:bg-slate-50/25 transition-colors">
+            <td class="px-6 py-4 text-slate-400 font-semibold text-xs">{{ adj.created_at|date:"d M Y, h:i A" }}</td>
+            <td class="px-6 py-4">
+              <span class="text-slate-900 font-bold block text-sm">{{ adj.product.name }}</span>
+              <span class="text-[11px] text-slate-400">{{ adj.product.category.name }}</span>
+            </td>
+            <td class="px-6 py-4 text-slate-800 font-semibold">{{ adj.product.batch_no }}</td>
+            <td class="px-6 py-4 text-center">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold
+                {% if adj.adjustment_type == 'ADD' %}bg-emerald-50 text-emerald-700
+                {% else %}bg-rose-50 text-rose-700{% endif %}">
+                <i class="fa-solid {% if adj.adjustment_type == 'ADD' %}fa-circle-plus{% else %}fa-circle-minus{% endif %}"></i>
+                {{ adj.get_adjustment_type_display }}
+              </span>
+            </td>
+            <td class="px-6 py-4 text-center text-slate-900 font-bold">{{ adj.quantity }}</td>
+            <td class="px-6 py-4 text-slate-500 font-semibold max-w-xs truncate">{{ adj.reason }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="px-6 py-12 text-center text-slate-300 font-semibold flex items-center justify-center flex-col gap-2">
+              <i class="fa-solid fa-history text-4xl mb-1"></i>
+              <span>No Manual Stock Adjustments Logged</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

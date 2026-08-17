@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Invoice #{{ sale.bill_no }} - Jan Aushadhi POS{% endblock %}
+{% block header_title %}Invoice Card Viewer{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+
+  <!-- Action Header -->
+  <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+    <a href="{% url 'pos_billing' %}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-5 rounded-xl text-xs transition-colors flex items-center gap-1.5 shadow-2xs">
+      <i class="fa-solid fa-calculator"></i> Return to POS Terminal
+    </a>
+    
+    <div class="flex items-center gap-2">
+      <!-- A4 print -->
+      <a href="{% url 'invoice_print' sale.pk %}" target="_blank"
+         class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 px-5 rounded-xl text-xs transition-all shadow-md shadow-sky-100 flex items-center gap-1.5">
+        <i class="fa-solid fa-file-pdf"></i> Print A4 Invoice
+      </a>
+      <!-- Thermal 80mm print -->
+      <a href="{% url 'invoice_thermal' sale.pk %}" target="_blank"
+         class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2.5 px-5 rounded-xl text-xs transition-all shadow-md shadow-emerald-100 flex items-center gap-1.5">
+        <i class="fa-solid fa-receipt"></i> Print Thermal Receipt
+      </a>
+    </div>
+  </div>
+
+  <!-- Styled Invoice Sheet -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden p-8 space-y-8 relative">
+    
+    <!-- Pharmacy Watermark decoration -->
+    <div class="absolute top-8 right-8 opacity-[0.04] text-slate-900 text-8xl pointer-events-none">
+      <i class="fa-solid fa-prescription-bottle-medical"></i>
+    </div>
+
+    <!-- Header Details -->
+    <div class="flex flex-col sm:flex-row justify-between items-center gap-6 border-b border-slate-50 pb-6 relative z-10">
+      <div class="flex items-center gap-4">
+        <img src="{% static 'images/bill_left_image.png' %}" alt="Left Logo" class="w-16 h-16 object-contain">
+        <div>
+          <span class="text-xs text-sky-500 font-bold tracking-wider uppercase">TAX INVOICE RECORD</span>
+          <h2 class="text-2xl font-black text-slate-900 mt-1">Jan Aushadhi Medical</h2>
+          <p class="text-xs text-slate-400 mt-1 leading-relaxed">Counter Billing Terminal & Pharmacy Stores<br>New Delhi, India</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-4 sm:text-right">
+        <div>
+          <span class="text-xs text-slate-400 font-semibold uppercase block">Bill Number</span>
+          <h3 class="text-xl font-bold text-slate-800 mt-1">{{ sale.bill_no }}</h3>
+          <span class="text-xs text-slate-400 font-medium block mt-1">{{ sale.sale_date|date:"d M Y, h:i A" }}</span>
+        </div>
+        <img src="{% static 'images/bill_right_image.png' %}" alt="Right Logo" class="w-16 h-16 object-contain">
+      </div>
+    </div>
+
+    <!-- Customer and Operator details -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm font-semibold border-b border-slate-50 pb-6">
+      <div>
+        <span class="text-xs text-slate-400 font-semibold uppercase block mb-2">CUSTOMER BILL PROFILE</span>
+        <h4 class="text-slate-800 font-bold text-base leading-snug">{{ sale.customer_name }}</h4>
+        {% if sale.customer_phone %}
+          <p class="text-xs text-slate-500 font-medium leading-relaxed mt-1">Phone Number: {{ sale.customer_phone }}</p>
+        {% endif %}
+        {% if sale.doctor_name %}
+          <p class="text-xs text-slate-500 font-medium leading-relaxed mt-1">Doctor: <span class="text-slate-700 font-semibold">{{ sale.doctor_name }}</span></p>
+        {% endif %}
+        {% if sale.prescription_no %}
+          <p class="text-xs text-slate-500 font-medium leading-relaxed mt-1">Prescription No: <span class="text-slate-700 font-semibold">{{ sale.prescription_no }}</span></p>
+        {% endif %}
+      </div>
+      <div class="sm:text-right">
+        <span class="text-xs text-slate-400 font-semibold uppercase block mb-2">TERMINAL INFORMATION</span>
+        <p class="text-xs text-slate-500 font-medium leading-relaxed">
+          Tender Mode: <span class="text-slate-700 font-bold">{{ sale.get_payment_mode_display }}</span><br>
+          Operator Cashier: <span class="text-slate-700 font-bold">{{ sale.user.username|default:"Gopal" }}</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Checkout items table -->
+    <div class="space-y-4">
+      <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Sold Medicine Items</h4>
+      
+      <div class="border border-slate-50 rounded-xl overflow-hidden">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/75 text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
+              <th class="px-6 py-3.5 w-5/12">Medicine Product Name</th>
+              <th class="px-6 py-3.5 text-center w-2/12">Quantity</th>
+              <th class="px-6 py-3.5 text-right w-2/12">Unit Price</th>
+              <th class="px-6 py-3.5 text-right w-3/12">Amount (Inc GST)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50 text-sm font-medium text-slate-600">
+            {% for item in sale.items.all %}
+            <tr>
+              <td class="px-6 py-4">
+                <div>
+                  <span class="text-slate-900 font-bold block">{{ item.product.name }}</span>
+                  <span class="text-[11px] text-slate-400 font-semibold mt-0.5 inline-block">Batch: {{ item.product.batch_no }} | GST: {{ item.gst_percent }}%</span>
+                </div>
+              </td>
+              <td class="px-6 py-4 text-center text-slate-800 font-bold">{{ item.quantity }} units</td>
+              <td class="px-6 py-4 text-right text-slate-505">₹{{ item.selling_price|floatformat:2 }}</td>
+              <td class="px-6 py-4 text-right text-slate-900 font-bold">₹{{ item.total_amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Calculations aggregates columns -->
+    <div class="flex justify-end pt-4">
+      <div class="w-full sm:w-80 space-y-3.5 text-sm font-semibold text-slate-500">
+        <!-- Subtotal -->
+        <div class="flex items-center justify-between">
+          <span>Subtotal:</span>
+          <span class="text-slate-800 font-bold">₹{{ sale.subtotal|floatformat:2 }}</span>
+        </div>
+        <!-- GST Tax -->
+        <div class="flex items-center justify-between">
+          <span>Accumulated GST:</span>
+          <span class="text-slate-800 font-bold">₹{{ sale.gst_amount|floatformat:2 }}</span>
+        </div>
+        
+        <!-- Discounts -->
+        {% if sale.discount_percent > 0 or sale.discount_flat > 0 %}
+          <div class="flex items-center justify-between text-rose-600 bg-rose-50/50 p-2 rounded-lg border border-rose-100/50">
+            <span>Discounts Applied:</span>
+            <span class="font-bold">
+              - ₹{% if sale.discount_percent > 0 %}{{ sale.subtotal|floatformat:2 }} ({{ sale.discount_percent }}%){% else %}{{ sale.discount_flat|floatformat:2 }}{% endif %}
+            </span>
+          </div>
+        {% endif %}
+
+        <!-- Net Payable Grand Total -->
+        <div class="flex items-center justify-between border-t-2 border-slate-100 pt-3 text-slate-900">
+          <span class="text-xs uppercase tracking-wider font-bold">Grand Total Paid:</span>
+          <span class="text-2xl font-black">₹{{ sale.grand_total|floatformat:2 }}</span>
+        </div>
+        
+        <!-- Split details for Cash/Mixed modes -->
+        {% if sale.payment_mode == 'CASH' %}
+          <div class="border-t border-slate-50 pt-3 text-[11px] text-slate-400 space-y-1.5">
+            <div class="flex justify-between">
+              <span>Cash Tendered:</span>
+              <span class="font-bold text-slate-600">₹{{ sale.cash_paid|floatformat:2 }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span>Change Returned:</span>
+              <span class="font-bold text-emerald-600">₹{{ sale.change_returned|floatformat:2 }}</span>
+            </div>
+          </div>
+        {% elif sale.payment_mode == 'MIXED' %}
+          <div class="border-t border-slate-50 pt-3 text-[11px] text-slate-400 space-y-1.5">
+            <span class="block font-bold text-slate-500 uppercase tracking-wider mb-1">Settlement Splits</span>
+            {% if sale.cash_paid > 0 %}<div class="flex justify-between"><span>Cash Paid:</span><span class="font-bold text-slate-600">₹{{ sale.cash_paid|floatformat:2 }}</span></div>{% endif %}
+            {% if sale.upi_paid > 0 %}<div class="flex justify-between"><span>UPI Paid:</span><span class="font-bold text-slate-600">₹{{ sale.upi_paid|floatformat:2 }}</span></div>{% endif %}
+            {% if sale.card_paid > 0 %}<div class="flex justify-between"><span>Card Paid:</span><span class="font-bold text-slate-600">₹{{ sale.card_paid|floatformat:2 }}</span></div>{% endif %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}

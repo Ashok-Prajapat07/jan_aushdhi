@@ -1,0 +1,114 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thermal Receipt #{{ sale.bill_no }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap');
+    body {
+      font-family: 'Courier Prime', monospace;
+    }
+  </style>
+</head>
+<body class="bg-white text-black p-2 text-xs" onload="window.print()">
+
+  <div class="thermal-print-container border-dashed border border-slate-300 p-3 max-w-[80mm] mx-auto text-center space-y-4">
+    
+    <!-- Pharmacy Brand Header -->
+    <div class="flex items-center justify-between gap-1">
+      <img src="{% static 'images/bill_left_image.png' %}" alt="Left Logo" class="w-10 h-10 object-contain">
+      <div class="space-y-1 text-center flex-1">
+        <h2 class="text-base font-bold uppercase tracking-wider">JAN AUSHADHI</h2>
+        <p class="text-[10px] leading-tight">Medical Stores & billing Counter<br>New Delhi, India<br>Phone: Counter Operator</p>
+      </div>
+      <img src="{% static 'images/bill_right_image.png' %}" alt="Right Logo" class="w-10 h-10 object-contain">
+    </div>
+
+    <!-- Divider -->
+    <div class="border-t border-dashed border-slate-450 my-2"></div>
+
+    <!-- Receipt Meta Metadata -->
+    <div class="text-left text-[10px] leading-relaxed font-semibold">
+      <div>Bill No: <span class="font-bold">{{ sale.bill_no }}</span></div>
+      <div>Date: <span class="font-bold">{{ sale.sale_date|date:"d-m-Y H:i" }}</span></div>
+      <div>Cashier: <span class="font-bold">{{ sale.user.username|upper }}</span></div>
+      <div>Customer: <span class="font-bold">{{ sale.customer_name|upper }}</span></div>
+      {% if sale.doctor_name %}
+        <div>Doctor: <span class="font-bold">{{ sale.doctor_name|upper }}</span></div>
+      {% endif %}
+      {% if sale.prescription_no %}
+        <div>Rx No: <span class="font-bold">{{ sale.prescription_no|upper }}</span></div>
+      {% endif %}
+    </div>
+
+    <!-- Divider -->
+    <div class="border-t border-dashed border-slate-450 my-2"></div>
+
+    <!-- Table of items -->
+    <div class="text-left font-semibold text-[10px]">
+      <table class="w-full">
+        <thead>
+          <tr class="border-b border-dashed border-slate-400 font-bold">
+            <th class="py-1 w-6/12 text-left">ITEM</th>
+            <th class="py-1 w-2/12 text-center">QTY</th>
+            <th class="py-1 w-4/12 text-right">TOTAL</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 divide-dashed">
+          {% for item in sale.items.all %}
+          <tr>
+            <td class="py-1.5 align-top">
+              <span class="font-bold block leading-tight">{{ item.product.name|slice:":18" }}</span>
+              <span class="text-[9px] text-slate-500 block leading-tight">Batch: {{ item.product.batch_no }}</span>
+            </td>
+            <td class="py-1.5 text-center align-top">{{ item.quantity }}</td>
+            <td class="py-1.5 text-right align-top font-bold">₹{{ item.total_amount|floatformat:2 }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Divider -->
+    <div class="border-t border-dashed border-slate-450 my-2"></div>
+
+    <!-- Totals Area -->
+    <div class="text-right text-[10px] font-semibold space-y-1 pr-1.5">
+      <div class="flex justify-between">
+        <span>SUBTOTAL:</span>
+        <span>₹{{ sale.subtotal|floatformat:2 }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span>TAX GST:</span>
+        <span>₹{{ sale.gst_amount|floatformat:2 }}</span>
+      </div>
+      
+      {% if sale.discount_percent > 0 or sale.discount_flat > 0 %}
+        <div class="flex justify-between text-slate-800 font-bold">
+          <span>DISCOUNT:</span>
+          <span>-₹{% if sale.discount_percent > 0 %}{{ sale.subtotal|floatformat:2 }} ({{ sale.discount_percent }}%){% else %}{{ sale.discount_flat|floatformat:2 }}{% endif %}</span>
+        </div>
+      {% endif %}
+
+      <div class="flex justify-between font-bold text-xs pt-1.5 border-t border-dashed border-slate-400">
+        <span>GRAND TOTAL:</span>
+        <span>₹{{ sale.grand_total|floatformat:2 }}</span>
+      </div>
+    </div>
+
+    <!-- Divider -->
+    <div class="border-t border-dashed border-slate-450 my-2"></div>
+
+    <!-- Print Footer -->
+    <div class="text-[9px] font-bold text-center leading-tight uppercase">
+      Thank you for shopping!<br>Get Well Soon! &bull; Jan Aushadhi
+    </div>
+
+  </div>
+
+</body>
+</html>

@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Suppliers Registry - Jan Aushadhi POS{% endblock %}
+{% block header_title %}Suppliers Directory{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Action Header Bar -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+    <!-- Live Search -->
+    <form method="GET" class="relative flex-1 max-w-md">
+      <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+      </div>
+      <input type="text" name="search" value="{{ search_query }}"
+             class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm transition-all"
+             placeholder="Search by Supplier Agency or Phone...">
+    </form>
+    
+    <!-- Action Button -->
+    <a href="{% url 'supplier_add' %}" class="bg-sky-500 hover:bg-sky-600 text-white font-semibold py-2.5 px-5 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 flex items-center gap-2 text-sm">
+      <i class="fa-solid fa-user-plus"></i> Register New Supplier
+    </a>
+  </div>
+
+  <!-- Suppliers Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for supplier in suppliers %}
+    <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-xs hover-scale flex flex-col justify-between">
+      <div>
+        <div class="flex items-center gap-3.5 mb-4">
+          <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center text-lg shadow-2xs font-bold uppercase">
+            {{ supplier.name|slice:":2" }}
+          </div>
+          <div>
+            <h4 class="font-bold text-slate-900 leading-snug">{{ supplier.name }}</h4>
+            {% if supplier.gstin %}
+              <span class="text-[10px] bg-slate-100 text-slate-500 font-bold px-1.5 py-0.5 rounded-sm uppercase mt-0.5 inline-block">GSTIN: {{ supplier.gstin }}</span>
+            {% endif %}
+          </div>
+        </div>
+        
+        <div class="space-y-2.5 text-xs font-semibold text-slate-500 border-t border-slate-50 pt-4">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-phone text-slate-400 text-sm"></i>
+            <span class="text-slate-700">{{ supplier.phone }}</span>
+          </div>
+          {% if supplier.email %}
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-envelope text-slate-400 text-sm"></i>
+            <span class="text-slate-700">{{ supplier.email }}</span>
+          </div>
+          {% endif %}
+          <div class="flex items-start gap-2">
+            <i class="fa-solid fa-location-dot text-slate-400 text-sm mt-0.5"></i>
+            <span class="text-slate-600 leading-relaxed">{{ supplier.address }}</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="flex gap-2 border-t border-slate-50 pt-4 mt-6">
+        <a href="{% url 'supplier_edit' supplier.pk %}" class="flex-1 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold py-2 px-3 rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-user-pen"></i> Edit Profile
+        </a>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-span-full bg-white p-12 text-center text-slate-300 font-semibold border border-slate-100 rounded-2xl flex items-center justify-center flex-col gap-2">
+      <i class="fa-solid fa-truck text-4xl mb-1"></i>
+      <span>No Suppliers Registered Yet</span>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}

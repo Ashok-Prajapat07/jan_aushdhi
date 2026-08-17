@@ -1,0 +1,260 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bill of Supply #{{ sale.bill_no }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap');
+    * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
+    body { background: white; color: #000; margin: 0; padding: 20px; }
+    @media print {
+      body { padding: 0; }
+      .no-print { display: none !important; }
+      @page { margin: 8mm; size: A4; }
+    }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #000; padding: 4px 6px; font-size: 10px; vertical-align: middle; }
+    th { background: #f0f0f0; font-weight: 700; text-align: center; }
+    .header-table td { border: none; padding: 1px 4px; font-size: 10px; }
+    .totals-table td { border: 1px solid #000; padding: 3px 6px; font-size: 10px; }
+    .bill-title { font-size: 11px; font-weight: 700; text-decoration: underline; text-align: center; margin: 4px 0; }
+    .label { font-weight: 600; }
+    .original-stamp { border: 1px solid #000; padding: 2px 6px; font-size: 9px; font-weight: 700; display: inline-block; }
+  </style>
+</head>
+<body onload="window.print()">
+
+  <!-- Print Button - hidden during print -->
+  <div class="no-print text-center mb-4">
+    <button onclick="window.print()" style="background:#0ea5e9;color:#fff;padding:8px 24px;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;">
+      🖨️ Print / Save PDF
+    </button>
+    <a href="{% url 'invoice_detail' sale.pk %}" style="margin-left:12px;background:#e2e8f0;color:#334155;padding:8px 24px;border:none;border-radius:8px;font-size:13px;font-weight:700;text-decoration:none;display:inline-block;">
+      ← Back
+    </a>
+  </div>
+
+  <!-- Bill Container -->
+  <div style="max-width:780px; margin:0 auto; border:1px solid #000; padding:10px 14px;">
+
+    <!-- ============ HEADER ============ -->
+    <table style="border:none; width:100%; border-collapse:collapse;">
+      <tr>
+        <!-- Left Logo -->
+        <td style="border:none; width:90px; vertical-align:middle; text-align:center; padding:4px;">
+          <img src="{% static 'images/bill_left_image.png' %}" alt="Left Logo" style="max-width:85px; max-height:85px; object-fit:contain; margin:0 auto; display:block;">
+        </td>
+        <!-- Shop Details -->
+        <td style="border:none; vertical-align:top; padding:4px 8px;">
+          <div style="font-size:15px; font-weight:900; text-align:center; color:#1e40af;">
+            {% if shop.shop_name %}{{ shop.shop_name|upper }}{% else %}JAN AUSHADHI MEDICAL STORE{% endif %}
+          </div>
+          {% if shop.tagline %}
+          <div style="font-size:10px; font-weight:600; text-align:center; color:#1d4ed8; margin-top:1px;">
+            {{ shop.tagline }}
+          </div>
+          {% endif %}
+          {% if shop.address %}
+          <div style="font-size:9px; text-align:center; margin-top:3px; line-height:1.4;">{{ shop.address }}</div>
+          {% endif %}
+          <div style="font-size:9px; text-align:center; margin-top:2px;">
+            {% if shop.gst_no %}<span>GST No. : <strong>{{ shop.gst_no }}</strong></span>{% endif %}
+            {% if shop.dl_no %}<span style="margin-left:10px;">DL No. : <strong>{{ shop.dl_no }}</strong></span>{% endif %}
+          </div>
+          <div style="font-size:9px; text-align:center; margin-top:1px;">
+            {% if shop.contact_no %}<span>Contact No: <strong>{{ shop.contact_no }}</strong></span>{% endif %}
+            {% if shop.email %}<span style="margin-left:10px;">Email ID: <strong>{{ shop.email }}</strong></span>{% endif %}
+          </div>
+        </td>
+        <!-- Right Logo -->
+        <td style="border:none; width:90px; vertical-align:middle; text-align:center; padding:4px;">
+          <img src="{% static 'images/bill_right_image.png' %}" alt="Right Logo" style="max-width:85px; max-height:85px; object-fit:contain; margin:0 auto; display:block;">
+        </td>
+      </tr>
+    </table>
+
+    <!-- Bill of Supply Title -->
+    <div class="bill-title">Bill of Supply</div>
+
+    <!-- ============ PATIENT / BILL INFO ============ -->
+    <table style="width:100%; border-collapse:collapse; border:1px solid #000; margin-bottom:6px;">
+      <tr>
+        <td style="border:1px solid #000; padding:3px 6px; width:50%;">
+          <table class="header-table" style="width:100%;">
+            <tr>
+              <td class="label" style="width:120px;">Patient Name</td>
+              <td>: <strong>{{ sale.customer_name }}</strong></td>
+            </tr>
+            <tr>
+              <td class="label">Patient Mob.</td>
+              <td>: {{ sale.customer_phone|default:"" }}</td>
+            </tr>
+            <tr>
+              <td class="label">Doctor Name</td>
+              <td>: {{ sale.doctor_name|default:"" }}</td>
+            </tr>
+          </table>
+        </td>
+        <td style="border:1px solid #000; padding:3px 6px; width:50%;">
+          <table class="header-table" style="width:100%;">
+            <tr>
+              <td class="label" style="width:100px;">Invoice No.</td>
+              <td>: <strong>{{ sale.bill_no }}</strong></td>
+            </tr>
+            <tr>
+              <td class="label">Date</td>
+              <td>: {{ sale.sale_date|date:"d-m-Y" }}</td>
+            </tr>
+            <tr>
+              <td class="label">GST No</td>
+              <td>: {% if shop.gst_no %}{{ shop.gst_no }}{% endif %}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- ============ ITEMS TABLE ============ -->
+    <table style="border:1px solid #000; width:100%; margin-bottom:0;">
+      <thead>
+        <tr>
+          <th style="width:28px;">Sr.</th>
+          <th style="text-align:left; min-width:180px;">Product</th>
+          <th style="width:50px;">HSN<br>Code</th>
+          <th style="width:50px;">Batch</th>
+          <th style="width:40px;">Exp</th>
+          <th style="width:35px;">Qty</th>
+          <th style="width:55px;">MRP</th>
+          <th style="width:60px;">Dis.<br>Amount</th>
+          <th style="width:40px;">Tax<br>%</th>
+          <th style="width:65px;">Amount<br>(Rs.)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in sale.items.all %}
+        <tr>
+          <td style="text-align:center;">{{ forloop.counter }}</td>
+          <td style="text-align:left;">
+            <strong>{{ item.product.name }}</strong>
+            {% if item.product.brand %}<br><span style="font-size:9px; color:#555;">Mnf By: {{ item.product.brand }}</span>{% endif %}
+          </td>
+          <td style="text-align:center;">{{ item.product.hsn_code|default:"" }}</td>
+          <td style="text-align:center;">{{ item.product.batch_no }}</td>
+          <td style="text-align:center;">
+            {% if item.product.expiry_date %}{{ item.product.expiry_date|date:"m/y" }}{% endif %}
+          </td>
+          <td style="text-align:center;">{{ item.quantity }}</td>
+          <td style="text-align:right;">{{ item.mrp|floatformat:2 }}</td>
+          <td style="text-align:right;">{{ item.discount_amount|floatformat:2 }}</td>
+          <td style="text-align:center;">{{ item.gst_percent|floatformat:0 }}</td>
+          <td style="text-align:right;"><strong>{{ item.total_amount|floatformat:2 }}</strong></td>
+        </tr>
+        {% endfor %}
+        <!-- Empty rows for visual padding if few items -->
+        <!-- prettier-ignore -->
+        {% if sale.items.count < 5 %}
+          {% for i in "12345" %}
+            {% if forloop.counter > sale.items.count %}
+            <tr style="height:20px;">
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+              <td></td>
+            </tr>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+      </tbody>
+    </table>
+
+    <!-- ============ REMARK + TOTALS ROW ============ -->
+    <table style="width:100%; border:1px solid #000; border-top:none;">
+      <tr>
+        <!-- Remark left -->
+        <td style="vertical-align:top; padding:4px 6px; width:55%; border-right:1px solid #000;">
+          <span style="font-size:9px; font-weight:700;">Remark :</span>
+          {% if sale.prescription_no %}
+          <span style="font-size:9px;"> Rx No: {{ sale.prescription_no }}</span>
+          {% endif %}
+        </td>
+        <!-- Totals right -->
+        <td style="padding:0; vertical-align:top;">
+          <table class="totals-table" style="width:100%; border:none;">
+            <tr>
+              <td style="font-weight:700; border-top:none; border-left:none;">Gross Total</td>
+              <td style="text-align:right; border-top:none; border-right:none;">{{ sale.subtotal|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td style="border-left:none;">Total Tax</td>
+              <td style="text-align:right; border-right:none;">{{ sale.gst_amount|floatformat:2 }}</td>
+            </tr>
+            <tr>
+              <td style="border-left:none;">CESS</td>
+              <td style="text-align:right; border-right:none;">0.00</td>
+            </tr>
+            <tr>
+              <td style="border-left:none;">
+                Discount
+                {% if sale.discount_percent > 0 %}({{ sale.discount_percent }}%){% endif %}
+              </td>
+              <td style="text-align:right; border-right:none;">
+                {% if sale.discount_flat > 0 or sale.discount_percent > 0 %}
+                -{{ sale.discount_flat|floatformat:2 }}
+                {% else %}
+                0.00
+                {% endif %}
+              </td>
+            </tr>
+            <tr>
+              <td style="border-left:none;">Round Off</td>
+              <td style="text-align:right; border-right:none;">0.00</td>
+            </tr>
+            <tr>
+              <td style="font-weight:900; border-left:none; border-bottom:none;">Net Amount</td>
+              <td style="text-align:right; font-weight:900; border-right:none; border-bottom:none;">
+                {{ sale.grand_total|floatformat:0 }}
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    <!-- ============ TERMS + SIGNATURE ============ -->
+    <table style="width:100%; border:1px solid #000; border-top:none;">
+      <tr>
+        <td style="padding:4px 6px; vertical-align:top; width:55%; border-right:1px solid #000;">
+          <div style="font-size:9px; font-weight:700;">Terms &amp; Conditions :</div>
+          <div style="font-size:9px; margin-top:2px;">
+            {% if shop.terms_and_conditions %}
+              {{ shop.terms_and_conditions }}
+            {% else %}
+              Subject to local jurisdiction.
+            {% endif %}
+          </div>
+          <div style="font-size:9px; font-weight:700; margin-top:4px;">****GET WELL SOON****</div>
+        </td>
+        <td style="padding:4px 6px; text-align:right; vertical-align:bottom;">
+          <div style="font-size:9px; margin-bottom:30px;">
+            For, <strong>{% if shop.shop_name %}{{ shop.shop_name|upper }}{% else %}JAN AUSHADHI MEDICAL STORE{% endif %}</strong>
+          </div>
+          <div style="font-size:9px; font-weight:700; border-top:1px solid #000; padding-top:3px;">
+            {% if shop.pharmacist_name %}{{ shop.pharmacist_name }}{% else %}Pharmacist Sign{% endif %}
+          </div>
+        </td>
+      </tr>
+    </table>
+
+  </div><!-- end bill container -->
+
+</body>
+</html>

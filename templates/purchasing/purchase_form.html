@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}New Purchase Invoice - Jan Aushadhi POS{% endblock %}
+{% block header_title %}New Purchase Entry{% endblock %}
+
+{% block content %}
+<div class="space-y-6" x-data="{
+  rows: [ { product_id: '', quantity: 1, purchase_price: 0.00, gst: 12.0, total: 0.00 } ],
+  
+  addRow() {
+    this.rows.push({ product_id: '', quantity: 1, purchase_price: 0.00, gst: 12.0, total: 0.00 });
+  },
+  
+  removeRow(index) {
+    if (this.rows.length > 1) {
+      this.rows.splice(index, 1);
+    }
+  },
+  
+  onProductChange(row, event) {
+    let select = event.target;
+    let selectedOption = select.options[select.selectedIndex];
+    if (selectedOption && selectedOption.value) {
+      row.purchase_price = parseFloat(selectedOption.getAttribute('data-price')) || 0.00;
+      row.gst = parseFloat(selectedOption.getAttribute('data-gst')) || 12.0;
+    } else {
+      row.purchase_price = 0.00;
+    }
+    this.calculateRowTotal(row);
+  },
+  
+  calculateRowTotal(row) {
+    let qty = parseInt(row.quantity) || 0;
+    let price = parseFloat(row.purchase_price) || 0.00;
+    let gstRate = parseFloat(row.gst) || 0.00;
+    
+    let base = qty * price;
+    let gstAmt = base * (gstRate / 100);
+    row.total = base + gstAmt;
+  },
+  
+  getInvoiceGrandTotal() {
+    let sum = 0;
+    this.rows.forEach(r => sum += r.total);
+    return sum;
+  }
+}">
+
+  <form method="POST" class="space-y-6">
+    {% csrf_token %}
+    
+    <!-- Core Purchase Metadata -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-1 md:grid-cols-5 gap-5">
+      <!-- Supplier -->
+      <div class="md:col-span-2">
+        <label for="supplier" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Supplier Agency *</label>
+        <select name="supplier" id="supplier" required
+                class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm bg-white">
+          <option value="">Choose Supplier...</option>
+          {% for sup in suppliers %}
+            <option value="{{ sup.pk }}">{{ sup.name }} ({{ sup.phone }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Purchase Date -->
+      <div>
+        <label for="purchase_date" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Purchase Date *</label>
+        <input type="date" name="purchase_date" id="purchase_date" value="{{ today }}" required
+               class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm">
+      </div>
+
+      <!-- Supplier Invoice No -->
+      <div>
+        <label for="invoice_no" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Invoice Number *</label>
+        <input type="text" name="invoice_no" id="invoice_no" required
+               class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm"
+               placeholder="Invoice Serial">
+      </div>
+
+      <!-- Payment Mode -->
+      <div>
+        <label for="payment_mode" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Payment Mode</label>
+        <select name="payment_mode" id="payment_mode"
+                class="w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm bg-white">
+          <option value="CASH">Cash</option>
+          <option value="UPI">UPI</option>
+          <option value="CARD">Card</option>
+          <option value="NETBANKING">Net Banking</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Purchase Items Grid Table -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div class="p-6 border-b border-slate-50 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">Invoice Product Rows</h3>
+        <span class="text-xs text-slate-400 font-semibold uppercase">Add medicine batches purchased</span>
+      </div>
+      
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/75 border-b border-slate-100 text-slate-400 text-xs font-bold uppercase tracking-wider">
+              <th class="px-6 py-4 w-5/12">Select Medicine Batch *</th>
+              <th class="px-6 py-4 text-center w-2/12">Quantity *</th>
+              <th class="px-6 py-4 text-right w-2/12">Purchase Price *</th>
+              <th class="px-6 py-4 w-1/12 text-center">GST %</th>
+              <th class="px-6 py-4 text-right w-2/12">Row Total (Inc GST)</th>
+              <th class="px-6 py-4 text-center w-1/12">Delete</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50 text-sm font-medium text-slate-600">
+            <template x-for="(row, index) in rows" :key="index">
+              <tr class="hover:bg-slate-50/10 transition-colors">
+                <!-- Select Product dropdown -->
+                <td class="px-6 py-3">
+                  <select name="product_id[]" required x-model="row.product_id" @change="onProductChange(row, $event)"
+                          class="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs bg-white">
+                    <option value="">Choose Molecule Product...</option>
+                    {% for prod in products %}
+                      <option value="{{ prod.pk }}" data-price="{{ prod.purchase_price }}" data-gst="{{ prod.gst_percent }}">
+                        {{ prod.name }} (Batch: {{ prod.batch_no }}, Expiry: {{ prod.expiry_date|date:"m/y" }})
+                      </option>
+                    {% endfor %}
+                  </select>
+                </td>
+                
+                <!-- Quantity input -->
+                <td class="px-6 py-3 text-center">
+                  <input type="number" name="quantity[]" min="1" required x-model.number="row.quantity" @input="calculateRowTotal(row)"
+                         class="w-24 px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs text-center">
+                </td>
+                
+                <!-- Purchase Price input -->
+                <td class="px-6 py-3 text-right">
+                  <div class="relative inline-block w-32">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 text-xs font-semibold">₹</span>
+                    <input type="number" name="purchase_price[]" step="0.01" min="0" required x-model.number="row.purchase_price" @input="calculateRowTotal(row)"
+                           class="w-full pl-6 pr-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs text-right">
+                  </div>
+                </td>
+                
+                <!-- GST rate select -->
+                <td class="px-6 py-3 text-center">
+                  <select name="gst[]" x-model.number="row.gst" @change="calculateRowTotal(row)"
+                          class="w-20 px-2 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs bg-white text-center">
+                    <option value="0.0">0%</option>
+                    <option value="5.0">5%</option>
+                    <option value="12.0">12%</option>
+                    <option value="18.0">18%</option>
+                    <option value="28.0">28%</option>
+                  </select>
+                </td>
+                
+                <!-- Row Total -->
+                <td class="px-6 py-3 text-right font-bold text-slate-900 text-sm">
+                  <span x-text="'₹' + row.total.toFixed(2)"></span>
+                </td>
+                
+                <!-- Delete row button -->
+                <td class="px-6 py-3 text-center">
+                  <button type="button" @click="removeRow(index)" :disabled="rows.length <= 1"
+                          class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-500 transition-colors disabled:opacity-40">
+                    <i class="fa-solid fa-trash-can text-xs"></i>
+                  </button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Footer Summary bar inside card -->
+      <div class="p-6 border-t border-slate-50 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <button type="button" @click="addRow()"
+                class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold py-2.5 px-5 rounded-xl transition-all text-xs flex items-center gap-1.5 shadow-2xs">
+          <i class="fa-solid fa-plus-circle text-sky-500"></i> Add Product Row
+        </button>
+        
+        <div class="flex items-center gap-6 text-sm">
+          <span class="text-slate-400 font-semibold uppercase tracking-wider">Estimated Grand Total:</span>
+          <span class="text-2xl font-black text-slate-900" x-text="'₹' + getInvoiceGrandTotal().toFixed(2)"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Final Approval Action Panel -->
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+      <div class="flex items-center gap-3">
+        <label for="status" class="text-xs font-bold text-slate-500 uppercase tracking-wider">Replenishment Status:</label>
+        <select name="status" id="status"
+                class="px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-xs font-semibold bg-white">
+          <option value="COMPLETED">Completed (Adds stock & updates price)</option>
+          <option value="PENDING">Pending (Draft only - no stock change)</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="{% url 'purchase_list' %}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-6 rounded-xl text-sm transition-all">
+          Discard Order
+        </a>
+        <button type="submit" class="bg-sky-500 hover:bg-sky-600 text-white font-semibold py-3 px-8 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 text-sm flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-check"></i> Register Purchase Invoice
+        </button>
+      </div>
+    </div>
+
+  </form>
+</div>
+{% endblock %}

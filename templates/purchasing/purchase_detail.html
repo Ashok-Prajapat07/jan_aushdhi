@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Purchase Invoice #{{ purchase.invoice_no }} - Jan Aushadhi POS{% endblock %}
+{% block header_title %}Purchase Invoice Detail{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+  <!-- Header Actions -->
+  <div class="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+    <a href="{% url 'purchase_list' %}" class="text-xs text-slate-500 hover:text-slate-600 font-semibold flex items-center gap-1">
+      <i class="fa-solid fa-angle-left"></i> Back to Purchases List
+    </a>
+    <span class="text-xs bg-slate-50 border border-slate-100 text-slate-500 font-bold px-2.5 py-1 rounded-lg">
+      Receipt Added: {{ purchase.created_at|date:"d M Y, h:i A" }}
+    </span>
+  </div>
+
+  <!-- Invoice Sheet layout -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden p-8 space-y-8">
+    
+    <!-- Top Meta Details -->
+    <div class="flex flex-col sm:flex-row justify-between gap-6 border-b border-slate-50 pb-6">
+      <!-- Pharmacy details -->
+      <div>
+        <span class="text-xs text-sky-500 font-bold tracking-wider uppercase">STOCK REPLENISHMENT RECORD</span>
+        <h2 class="text-2xl font-black text-slate-900 mt-1">Jan Aushadhi Medical</h2>
+        <p class="text-xs text-slate-400 mt-1 leading-relaxed">Counter Billing Terminal & Pharmacy Stores<br>New Delhi, India</p>
+      </div>
+      <!-- Invoice Details -->
+      <div class="sm:text-right">
+        <span class="text-xs text-slate-400 font-semibold uppercase block">Invoice Serial</span>
+        <h3 class="text-xl font-bold text-slate-800 mt-1">#{{ purchase.invoice_no }}</h3>
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold mt-2
+          {% if purchase.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700
+          {% else %}bg-amber-50 text-amber-700{% endif %}">
+          {{ purchase.get_status_display }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Provider and Details columns -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm font-semibold border-b border-slate-50 pb-6">
+      <div>
+        <span class="text-xs text-slate-400 font-semibold uppercase block mb-2">SUPPLIER AGENCY PROFILE</span>
+        <h4 class="text-slate-800 font-bold text-base leading-snug">{{ purchase.supplier.name }}</h4>
+        <p class="text-xs text-slate-500 font-medium leading-relaxed mt-1.5">
+          Phone: {{ purchase.supplier.phone }}<br>
+          {% if purchase.supplier.email %}Email: {{ purchase.supplier.email }}<br>{% endif %}
+          Address: {{ purchase.supplier.address }}
+        </p>
+      </div>
+      <div class="sm:text-right">
+        <span class="text-xs text-slate-400 font-semibold uppercase block mb-2">ORDER METRIC INDEX</span>
+        <p class="text-xs text-slate-500 font-medium leading-relaxed">
+          Invoice Date: <span class="text-slate-700 font-bold">{{ purchase.purchase_date|date:"d M Y" }}</span><br>
+          Payment Mode: <span class="text-slate-700 font-bold">{{ purchase.get_payment_mode_display }}</span><br>
+          Registered By: <span class="text-slate-700 font-bold">Admin</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Items Listing -->
+    <div class="space-y-4">
+      <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Replenished Molecule Batches</h4>
+      
+      <div class="border border-slate-50 rounded-xl overflow-hidden">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/75 text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
+              <th class="px-6 py-3.5 w-6/12">Product Medicine</th>
+              <th class="px-6 py-3.5 text-center w-2/12">Quantity</th>
+              <th class="px-6 py-3.5 text-right w-2/12">Unit Price</th>
+              <th class="px-6 py-3.5 text-right w-2/12">Amount (Inc GST)</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50 text-sm font-medium text-slate-600">
+            {% for item in purchase.items.all %}
+            <tr>
+              <td class="px-6 py-4">
+                <div>
+                  <span class="text-slate-900 font-bold block">{{ item.product.name }}</span>
+                  <span class="text-[11px] text-slate-400 font-semibold mt-0.5 inline-block">Batch: {{ item.product.batch_no }} | GST: {{ item.gst_percent }}%</span>
+                </div>
+              </td>
+              <td class="px-6 py-4 text-center text-slate-800 font-bold">{{ item.quantity }} units</td>
+              <td class="px-6 py-4 text-right text-slate-500">₹{{ item.purchase_price|floatformat:2 }}</td>
+              <td class="px-6 py-4 text-right text-slate-900 font-bold">₹{{ item.amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Financial Footer row -->
+    <div class="flex justify-end pt-4">
+      <div class="w-full sm:w-80 space-y-3 text-sm font-semibold">
+        <div class="flex items-center justify-between border-t-2 border-slate-100 pt-3">
+          <span class="text-slate-400 uppercase tracking-wider text-xs">Total Replenish Value:</span>
+          <span class="text-2xl font-black text-slate-900">₹{{ purchase.total_amount|floatformat:2 }}</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}

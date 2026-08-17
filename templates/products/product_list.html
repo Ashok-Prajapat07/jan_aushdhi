@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Medicines Catalog - Jan Aushadhi POS{% endblock %}
+{% block header_title %}Medicines & Products Catalog{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Action Header Bar -->
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+    <!-- Live HTMX Search -->
+    <div class="relative flex-1 max-w-md">
+      <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+        <i class="fa-solid fa-magnifying-glass text-sm"></i>
+      </div>
+      <input type="text" name="search" id="productSearch" value="{{ search_query }}"
+             class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm transition-all"
+             placeholder="Search by Name, Batch, Brand or HSN..."
+             hx-get="{% url 'product_list' %}"
+             hx-target="#product-table-container"
+             hx-trigger="keyup changed delay:250ms, change"
+             hx-include="[name='category'], [name='stock'], [name='expiry']">
+    </div>
+    
+    <!-- Action Buttons -->
+    <div class="flex flex-wrap items-center gap-2.5">
+      <a href="{% url 'export_products_excel' %}"
+         class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold py-2.5 px-4 rounded-xl border border-emerald-200 transition-all flex items-center gap-2 text-sm shadow-xs"
+         title="Export All Products to Excel">
+        <i class="fa-solid fa-file-excel text-emerald-600"></i> Export Excel
+      </a>
+      <button type="button"
+              onclick="document.getElementById('importProductModal').classList.remove('hidden')"
+              class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl transition-all shadow-md shadow-emerald-100 flex items-center gap-2 text-sm">
+        <i class="fa-solid fa-file-import"></i> Bulk Import Excel
+      </button>
+      <a href="{% url 'product_add' %}" class="bg-sky-500 hover:bg-sky-600 text-white font-semibold py-2.5 px-5 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 flex items-center gap-2 text-sm">
+        <i class="fa-solid fa-plus"></i> Add Medicine Product
+      </a>
+    </div>
+  </div>
+
+  <!-- Excel Import Modal for Products -->
+  <div id="importProductModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xl max-w-lg w-full p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5 text-emerald-600 font-bold text-base">
+          <i class="fa-solid fa-file-excel text-xl"></i> Bulk Import Medicines via Excel
+        </div>
+        <button type="button" onclick="document.getElementById('importProductModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Upload an Excel file (<code>.xlsx</code>) containing products list. You can click <strong>Export Excel</strong> to download current products in the exact importable format.
+      </p>
+
+      <form action="{% url 'import_products_excel' %}" method="POST" enctype="multipart/form-data" class="space-y-4">
+        {% csrf_token %}
+        <div class="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center hover:border-emerald-400 transition-colors">
+          <i class="fa-solid fa-cloud-arrow-up text-3xl text-emerald-500 mb-2"></i>
+          <input type="file" name="excel_file" accept=".xlsx, .xls" required class="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"/>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" onclick="document.getElementById('importProductModal').classList.add('hidden')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2 rounded-xl text-xs">
+            Cancel
+          </button>
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-md shadow-emerald-100">
+            <i class="fa-solid fa-upload"></i> Upload & Import Now
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Advanced Filters Grid -->
+  <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
+    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Quick Filter Filters</h3>
+    
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- Category Filter -->
+      <div>
+        <label for="categoryFilter" class="block text-xs font-semibold text-slate-500 mb-1.5">Category</label>
+        <select name="category" id="categoryFilter"
+                class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm bg-white"
+                hx-get="{% url 'product_list' %}"
+                hx-target="#product-table-container"
+                hx-include="[name='search'], [name='stock'], [name='expiry']">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.pk }}" {% if selected_category == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Stock Status Filter -->
+      <div>
+        <label for="stockFilter" class="block text-xs font-semibold text-slate-500 mb-1.5">Stock Capacity</label>
+        <select name="stock" id="stockFilter"
+                class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm bg-white"
+                hx-get="{% url 'product_list' %}"
+                hx-target="#product-table-container"
+                hx-include="[name='search'], [name='category'], [name='expiry']">
+          <option value="">All Stock Levels</option>
+          <option value="low" {% if selected_stock == 'low' %}selected{% endif %}>Low Stock Alerts Only</option>
+        </select>
+      </div>
+
+      <!-- Expiry Status Filter -->
+      <div>
+        <label for="expiryFilter" class="block text-xs font-semibold text-slate-500 mb-1.5">Expiry Threshold</label>
+        <select name="expiry" id="expiryFilter"
+                class="w-full px-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm bg-white"
+                hx-get="{% url 'product_list' %}"
+                hx-target="#product-table-container"
+                hx-include="[name='search'], [name='category'], [name='stock']">
+          <option value="">All Expiry Thresholds</option>
+          <option value="near" {% if selected_expiry == 'near' %}selected{% endif %}>Nearing Expiry (90 Days)</option>
+          <option value="expired" {% if selected_expiry == 'expired' %}selected{% endif %}>Expired Batches Only</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Product Table Ledger -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+    <div id="product-table-container" class="overflow-x-auto">
+      {% include 'products/partials/product_table.html' %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

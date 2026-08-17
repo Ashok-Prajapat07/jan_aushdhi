@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ title }} - Jan Aushadhi POS{% endblock %}
+{% block header_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+    <div class="p-6 border-b border-slate-50 flex items-center justify-between">
+      <h3 class="font-bold text-slate-900 text-base">Supplier Profile Details</h3>
+      <a href="{% url 'supplier_list' %}" class="text-xs text-slate-500 hover:text-slate-600 font-semibold flex items-center gap-1">
+        <i class="fa-solid fa-angle-left"></i> Back to Directory
+      </a>
+    </div>
+    
+    <div class="p-8">
+      <form method="POST" class="space-y-6">
+        {% csrf_token %}
+        
+        <!-- Errors -->
+        {% if form.errors %}
+          <div class="p-4 rounded-xl bg-rose-50 border border-rose-100 text-rose-800 text-xs font-semibold">
+            Validation failed. Please correct the fields.
+          </div>
+        {% endif %}
+
+        <!-- Supplier Name -->
+        <div>
+          <label for="{{ form.name.id_for_label }}" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Supplier Agency Name *</label>
+          {{ form.name }}
+        </div>
+
+        <!-- Phone & Email -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          <div>
+            <label for="{{ form.phone.id_for_label }}" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Phone Number *</label>
+            {{ form.phone }}
+          </div>
+          <div>
+            <label for="{{ form.email.id_for_label }}" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Email Address</label>
+            {{ form.email }}
+          </div>
+        </div>
+
+        <!-- GSTIN -->
+        <div>
+          <label for="{{ form.gstin.id_for_label }}" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">GSTIN Number</label>
+          {{ form.gstin }}
+          <p class="text-[10px] text-slate-400 mt-1">Optional. Standard 15-digit Tax Identification Number.</p>
+        </div>
+
+        <!-- Address -->
+        <div>
+          <label for="{{ form.address.id_for_label }}" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Office Address *</label>
+          {{ form.address }}
+        </div>
+
+        <!-- Submit Panel -->
+        <div class="flex items-center justify-end gap-3 pt-6 border-t border-slate-50">
+          <a href="{% url 'supplier_list' %}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-6 rounded-xl text-sm transition-all">
+            Cancel
+          </a>
+          <button type="submit" class="bg-sky-500 hover:bg-sky-600 text-white font-semibold py-3 px-8 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 text-sm">
+            Save Supplier Profile
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

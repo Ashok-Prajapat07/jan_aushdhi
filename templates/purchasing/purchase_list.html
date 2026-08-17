@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Purchase History - Jan Aushadhi POS{% endblock %}
+{% block header_title %}Purchase Orders & Invoices{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+  <!-- Header Panel -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+    <div>
+      <h3 class="font-bold text-slate-900 text-base">Replenishment Ledger</h3>
+      <p class="text-xs text-slate-400 mt-0.5">Records of all stock purchases from supplier agencies</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <a href="{% url 'export_purchases_excel' %}"
+         class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold py-2.5 px-4 rounded-xl border border-emerald-200 transition-all flex items-center gap-2 text-sm shadow-xs"
+         title="Export All Purchases to Excel">
+        <i class="fa-solid fa-file-excel text-emerald-600"></i> Export Excel
+      </a>
+      <button type="button"
+              onclick="document.getElementById('importPurchaseModal').classList.remove('hidden')"
+              class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl transition-all shadow-md shadow-emerald-100 flex items-center gap-2 text-sm">
+        <i class="fa-solid fa-file-import"></i> Bulk Import Excel
+      </button>
+      <a href="{% url 'purchase_create' %}" class="bg-sky-500 hover:bg-sky-600 text-white font-semibold py-2.5 px-5 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 flex items-center gap-2 text-sm">
+        <i class="fa-solid fa-cart-plus"></i> New Purchase Entry
+      </a>
+    </div>
+  </div>
+
+  <!-- Excel Import Modal for Purchase Orders -->
+  <div id="importPurchaseModal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-xl max-w-lg w-full p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5 text-emerald-600 font-bold text-base">
+          <i class="fa-solid fa-file-excel text-xl"></i> Bulk Import Purchases via Excel
+        </div>
+        <button type="button" onclick="document.getElementById('importPurchaseModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Upload an Excel file (<code>.xlsx</code>) with purchase orders and items. Click <strong>Export Excel</strong> to download current purchases in the exact importable format.
+      </p>
+
+      <form action="{% url 'import_purchases_excel' %}" method="POST" enctype="multipart/form-data" class="space-y-4">
+        {% csrf_token %}
+        <div class="border-2 border-dashed border-slate-200 rounded-xl p-6 text-center hover:border-emerald-400 transition-colors">
+          <i class="fa-solid fa-cloud-arrow-up text-3xl text-emerald-500 mb-2"></i>
+          <input type="file" name="excel_file" accept=".xlsx, .xls" required class="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"/>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" onclick="document.getElementById('importPurchaseModal').classList.add('hidden')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2 rounded-xl text-xs">
+            Cancel
+          </button>
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow-md shadow-emerald-100">
+            <i class="fa-solid fa-upload"></i> Upload & Import Purchases
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Purchase Table Grid -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse">
+        <thead>
+          <tr class="bg-slate-50/75 border-b border-slate-100 text-slate-400 text-xs font-bold uppercase tracking-wider">
+            <th class="px-6 py-4">Invoice Details</th>
+            <th class="px-6 py-4">Supplier Agency</th>
+            <th class="px-6 py-4">Purchase Date</th>
+            <th class="px-6 py-4 text-right">Invoice Value</th>
+            <th class="px-6 py-4">Payment</th>
+            <th class="px-6 py-4 text-center">Status</th>
+            <th class="px-6 py-4 text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-50 text-sm font-medium text-slate-600">
+          {% for pur in purchases %}
+          <tr class="hover:bg-slate-50/25 transition-colors">
+            <td class="px-6 py-4 font-bold text-slate-900">#{{ pur.invoice_no }}</td>
+            <td class="px-6 py-4">
+              <div>
+                <p class="text-slate-800 font-bold">{{ pur.supplier.name }}</p>
+                <p class="text-xs text-slate-400">{{ pur.supplier.phone }}</p>
+              </div>
+            </td>
+            <td class="px-6 py-4 text-slate-500 font-semibold">{{ pur.purchase_date|date:"d M Y" }}</td>
+            <td class="px-6 py-4 text-right text-slate-900 font-bold">₹{{ pur.total_amount|floatformat:2 }}</td>
+            <td class="px-6 py-4">
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold text-slate-600 bg-slate-100">
+                {{ pur.get_payment_mode_display }}
+              </span>
+            </td>
+            <td class="px-6 py-4 text-center">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold
+                {% if pur.status == 'COMPLETED' %}bg-emerald-50 text-emerald-700
+                {% elif pur.status == 'PENDING' %}bg-amber-50 text-amber-700
+                {% else %}bg-rose-50 text-rose-700{% endif %}">
+                <span class="w-1 h-1 rounded-full
+                  {% if pur.status == 'COMPLETED' %}bg-emerald-500
+                  {% elif pur.status == 'PENDING' %}bg-amber-500
+                  {% else %}bg-rose-500{% endif %}"></span>
+                {{ pur.get_status_display }}
+              </span>
+            </td>
+            <td class="px-6 py-4 text-center">
+              <a href="{% url 'purchase_detail' pur.pk %}" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-50 text-sky-600 hover:bg-sky-100 transition-colors shadow-2xs" title="View details">
+                <i class="fa-solid fa-file-lines text-xs"></i>
+              </a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="7" class="px-6 py-12 text-center text-slate-300 font-semibold flex items-center justify-center flex-col gap-2">
+              <i class="fa-solid fa-list-check text-4xl mb-1"></i>
+              <span>No Purchases Registered Yet</span>
+            </td>
+          </tr>
+          {% endfor %}
+      </table>
+    </div>
+    {% if page_obj.has_other_pages %}
+    <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs font-semibold text-slate-500">
+      <div>
+        Showing {{ page_obj.start_index }} to {{ page_obj.end_index }} of {{ page_obj.paginator.count }} purchases
+      </div>
+      <div class="flex items-center gap-1">
+        {% if page_obj.has_previous %}
+          <a href="?page={{ page_obj.previous_page_number }}"
+             class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-colors">
+            <i class="fa-solid fa-angle-left"></i>
+          </a>
+        {% else %}
+          <span class="w-8 h-8 rounded-lg border border-slate-100 bg-white flex items-center justify-center text-slate-300 cursor-not-allowed">
+            <i class="fa-solid fa-angle-left"></i>
+          </span>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+          {% if num == page_obj.number %}
+            <span class="w-8 h-8 rounded-lg bg-sky-500 text-white flex items-center justify-center font-bold shadow-xs">
+              {{ num }}
+            </span>
+          {% elif num > page_obj.number|add:-3 and num < page_obj.number|add:3 %}
+            <a href="?page={{ num }}"
+               class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-colors">
+              {{ num }}
+            </a>
+          {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+          <a href="?page={{ page_obj.next_page_number }}"
+             class="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-600 transition-colors">
+            <i class="fa-solid fa-angle-right"></i>
+          </a>
+        {% else %}
+          <span class="w-8 h-8 rounded-lg border border-slate-100 bg-white flex items-center justify-center text-slate-300 cursor-not-allowed">
+            <i class="fa-solid fa-angle-right"></i>
+          </span>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

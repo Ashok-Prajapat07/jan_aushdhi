@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Bulk Stock Adjustment - Jan Aushadhi POS{% endblock %}
+{% block header_title %}Bulk Stock Adjustment{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-6">
+  <!-- Top Navigation & Info Header -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div>
+      <h3 class="font-bold text-slate-900 text-lg">Bulk Stock Adjustment</h3>
+      <p class="text-xs text-slate-500 mt-1">Select operations, specify quantities, and update stock levels for multiple medicines at once.</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <a href="{% url 'stock_history' %}" class="bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold py-2.5 px-4 rounded-xl text-xs transition-all border border-slate-200 flex items-center gap-2">
+        <i class="fa-solid fa-history text-slate-500"></i> Adjustment History
+      </a>
+      <a href="{% url 'product_list' %}" class="bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold py-2.5 px-4 rounded-xl text-xs transition-all border border-slate-200 flex items-center gap-2">
+        <i class="fa-solid fa-arrow-left text-slate-500"></i> Back to Products
+      </a>
+    </div>
+  </div>
+
+  <!-- Search & Category Filters -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+    <form method="GET" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+      <!-- Search Input -->
+      <div>
+        <label for="search" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Search Medicine</label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400">
+            <i class="fa-solid fa-magnifying-glass text-xs"></i>
+          </span>
+          <input type="text" name="search" id="search" value="{{ search_query }}" placeholder="Search by name, brand, or batch..."
+                 class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm">
+        </div>
+      </div>
+
+      <!-- Category Filter -->
+      <div>
+        <label for="category" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Category</label>
+        <select name="category" id="category" 
+                class="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm bg-white">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Filter Buttons -->
+      <div class="flex items-center gap-2">
+        <button type="submit" class="flex-1 bg-sky-500 hover:bg-sky-600 text-white font-semibold py-2.5 px-5 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 text-xs flex items-center justify-center gap-1.5 h-[42px]">
+          <i class="fa-solid fa-filter"></i> Apply Filters
+        </button>
+        {% if search_query or selected_category %}
+          <a href="{% url 'stock_adjustment' %}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-4 rounded-xl text-xs transition-all h-[42px] flex items-center justify-center">
+            Clear
+          </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Bulk Edit Table Form -->
+  <form method="POST" class="space-y-6">
+    {% csrf_token %}
+
+    <!-- Upper Submit Bar -->
+    <div class="flex items-center justify-between bg-slate-50 border border-slate-100 rounded-2xl p-4">
+      <div class="text-xs font-semibold text-slate-500">
+        Showing <span class="text-slate-800 font-bold">{{ products|length }}</span> product(s) for adjustment
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="submit" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 px-6 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 text-xs flex items-center gap-2">
+          <i class="fa-solid fa-save"></i> Apply Bulk Correction
+        </button>
+      </div>
+    </div>
+
+    <!-- Products Table Card -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50/70 border-b border-slate-100">
+              <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider w-1/3">Medicine Product</th>
+              <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-center w-32">Current Stock</th>
+              <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider w-48">Adjustment Operation</th>
+              <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider w-32">Qty (Units)</th>
+              <th class="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Reason / Remarks</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-50">
+            {% for product in products %}
+              <tr class="hover:bg-slate-50/40 transition-colors">
+                <!-- Product ID (Hidden) -->
+                <input type="hidden" name="product_ids" value="{{ product.id }}">
+
+                <!-- Medicine info -->
+                <td class="px-6 py-4.5">
+                  <div class="font-bold text-slate-900 text-sm">{{ product.name }}</div>
+                  <div class="text-slate-400 text-[11px] font-medium mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span>Brand: <strong class="text-slate-600">{{ product.brand }}</strong></span>
+                    <span class="text-slate-200">•</span>
+                    <span>Batch: <strong class="text-slate-600">{{ product.batch_no }}</strong></span>
+                    {% if product.expiry_date %}
+                      <span class="text-slate-200">•</span>
+                      <span class="{% if product.is_expired %}text-rose-500 font-bold{% elif product.is_near_expiry %}text-amber-500 font-bold{% endif %}">
+                        Exp: {{ product.expiry_date|date:"M Y" }}
+                      </span>
+                    {% endif %}
+                  </div>
+                </td>
+
+                <!-- Current Stock Badge -->
+                <td class="px-6 py-4.5 text-center">
+                  {% if product.current_stock <= 0 %}
+                    <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-600 border border-rose-100">
+                      0 (Out)
+                    </span>
+                  {% elif product.is_low_stock %}
+                    <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-600 border border-amber-100">
+                      {{ product.current_stock }} (Low)
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-100">
+                      {{ product.current_stock }}
+                    </span>
+                  {% endif %}
+                </td>
+
+                <!-- Adjustment Type Select -->
+                <td class="px-6 py-4.5">
+                  <select name="type_{{ product.id }}"
+                          class="w-full text-xs font-semibold rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent py-2.5 px-3 bg-slate-50 transition-colors cursor-pointer">
+                    <option value="" class="text-slate-500 font-medium">-- No Change --</option>
+                    <option value="ADD" class="text-emerald-600 font-bold">➕ Add Stock</option>
+                    <option value="SUBTRACT" class="text-rose-600 font-bold">➖ Subtract Stock</option>
+                  </select>
+                </td>
+
+                <!-- Quantity Input -->
+                <td class="px-6 py-4.5">
+                  <input type="number" name="qty_{{ product.id }}" min="1" placeholder="0"
+                         class="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-center font-semibold">
+                </td>
+
+                <!-- Reason Input -->
+                <td class="px-6 py-4.5">
+                  <input type="text" name="reason_{{ product.id }}" placeholder="e.g., Inventory Correction, Damaged"
+                         class="w-full text-xs px-3 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent">
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="5" class="px-6 py-12 text-center">
+                  <div class="text-slate-300 text-3xl mb-3"><i class="fa-solid fa-box-open"></i></div>
+                  <p class="text-sm font-semibold text-slate-400">No products found matching filters.</p>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Bottom Submit Bar -->
+    <div class="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
+      <a href="{% url 'stock_history' %}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 px-6 rounded-xl text-sm transition-all">
+        Cancel
+      </a>
+      <button type="submit" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-3 px-8 rounded-xl transition-all shadow-md shadow-sky-100 hover:shadow-sky-200 text-sm flex items-center gap-2">
+        <i class="fa-solid fa-save"></i> Apply Bulk Correction
+      </button>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Jan Aushadhi POS</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#0ea5e9">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    * { font-family: 'Inter', sans-serif; }
+    .float-label { animation: floatUp 0.6s ease-out both; }
+    @keyframes floatUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+    .login-bg {
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 40%, #f8fafc 100%);
+      min-height: 100vh;
+    }
+    .card-shadow { box-shadow: 0 25px 60px -10px rgba(14,165,233,0.15), 0 8px 20px -6px rgba(0,0,0,0.06); }
+    .btn-glow:hover { box-shadow: 0 8px 25px -5px rgba(14,165,233,0.5); }
+  </style>
+</head>
+<body class="login-bg flex items-center justify-center p-4 min-h-screen">
+
+  <!-- Decorative circles -->
+  <div class="fixed top-0 right-0 w-72 h-72 bg-sky-100/50 rounded-full -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+  <div class="fixed bottom-0 left-0 w-96 h-96 bg-blue-100/30 rounded-full translate-y-1/2 -translate-x-1/2 pointer-events-none"></div>
+
+  <div class="w-full max-w-sm relative z-10">
+
+    <!-- Brand Header -->
+    <div class="text-center mb-8 float-label">
+      <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-sky-500 to-blue-600 mx-auto flex items-center justify-center text-white shadow-xl shadow-sky-300/40 mb-5" style="animation-delay:0.1s">
+        <i class="fa-solid fa-capsules text-3xl"></i>
+      </div>
+      <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Jan Aushadhi</h1>
+      <p class="text-sm text-slate-400 mt-1.5 font-medium">Medical Shop · POS & Inventory System</p>
+    </div>
+
+    <!-- Login Card -->
+    <div class="bg-white rounded-3xl border border-slate-100 p-8 card-shadow float-label" style="animation-delay:0.15s">
+
+      <div class="mb-6">
+        <h2 class="text-lg font-bold text-slate-800">Welcome back 👋</h2>
+        <p class="text-xs text-slate-400 mt-1">Sign in to your POS terminal</p>
+      </div>
+
+      {% if messages %}
+        <div class="mb-5 space-y-2">
+          {% for message in messages %}
+            <div class="p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2.5
+              {% if message.tags == 'success' %}bg-emerald-50 border-emerald-100 text-emerald-800
+              {% else %}bg-rose-50 border-rose-100 text-rose-800{% endif %}">
+              <i class="fa-solid {% if message.tags == 'success' %}fa-circle-check{% else %}fa-circle-exclamation{% endif %}"></i>
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form action="{% url 'login' %}" method="POST" class="space-y-4">
+        {% csrf_token %}
+
+        <div>
+          <label for="username" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Username</label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-300">
+              <i class="fa-solid fa-user text-sm"></i>
+            </div>
+            <input type="text" name="username" id="username" required autocomplete="username"
+                   class="w-full pl-10 pr-4 py-3.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent text-sm transition-all bg-slate-50 focus:bg-white"
+                   placeholder="gopal">
+          </div>
+        </div>
+
+        <div>
+          <label for="password" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Password</label>
+          <div class="relative">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-300">
+              <i class="fa-solid fa-lock text-sm"></i>
+            </div>
+            <input type="password" name="password" id="password" required autocomplete="current-password"
+                   class="w-full pl-10 pr-4 py-3.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent text-sm transition-all bg-slate-50 focus:bg-white"
+                   placeholder="••••••••">
+          </div>
+        </div>
+
+        <button type="submit"
+                class="w-full mt-2 bg-gradient-to-r from-sky-500 to-blue-600 text-white font-bold py-3.5 rounded-xl transition-all btn-glow flex items-center justify-center gap-2 text-sm">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i>
+          Sign In to Terminal
+        </button>
+      </form>
+
+      <div class="mt-6 pt-5 border-t border-slate-50 flex items-center justify-center gap-2">
+        <div class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></div>
+        <span class="text-xs text-slate-400 font-medium">Secure session · Jan Aushadhi POS 2026</span>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
