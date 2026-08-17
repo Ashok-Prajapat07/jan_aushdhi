@@ -22,6 +22,8 @@ ALLOWED_HOSTS = [
     '.pythonanywhere.com',  # aapka PythonAnywhere domain
 ]
 
+
+
 CSRF_TRUSTED_ORIGINS = [
     'https://*.pythonanywhere.com',
     'https://*.ngrok-free.app',
