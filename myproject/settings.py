@@ -2,6 +2,7 @@
 Django settings for myproject.
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -9,15 +10,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-@9vnvq^q@wk0vr-c&b@(6k(q8_cb_xhjxv@xg)hkx=%r@82yp#'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-@9vnvq^q@wk0vr-c&b@(6k(q8_cb_xhjxv@xg)hkx=%r@82yp#')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = ['*']
+# PythonAnywhere username replace karo apne se
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '.pythonanywhere.com',  # aapka PythonAnywhere domain
+]
+
 CSRF_TRUSTED_ORIGINS = [
+    'https://*.pythonanywhere.com',
     'https://*.ngrok-free.app',
-    'https://*.ngrok-free.dev'
 ]
 
 
@@ -41,6 +48,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # Static files ke liye
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -109,6 +117,9 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# WhiteNoise - static files compress karke serve karta hai
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
