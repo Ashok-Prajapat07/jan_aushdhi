@@ -13,7 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-@9vnvq^q@wk0vr-c&b@(6k(q8_cb_xhjxv@xg)hkx=%r@82yp#')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+DEBUG = os.environ.get('DEBUG', 'True') == 'True'
 
 # PythonAnywhere username replace karo apne se
 ALLOWED_HOSTS = [

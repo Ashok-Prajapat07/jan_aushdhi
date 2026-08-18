@@ -119,111 +119,72 @@
       </div>
 
       <!-- Navigation -->
-      <nav class="flex-1 overflow-y-auto no-scrollbar p-3 space-y-0.5">
+      <nav class="flex-1 overflow-y-auto no-scrollbar p-3 space-y-1">
 
         <div class="px-2 pt-2 pb-1">
-          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Main</span>
+          <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">Main Terminal</span>
         </div>
 
         <a href="{% url 'dashboard' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if request.resolver_match.view_name == 'dashboard' %}bg-sky-500 text-white shadow-md shadow-sky-200{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-gauge-high w-4 text-center"></i>
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 hover:translate-x-1
+           {% if request.resolver_match.view_name == 'dashboard' %}bg-sky-500 text-white shadow-md shadow-sky-200{% else %}text-slate-600 hover:bg-sky-50 hover:text-sky-600{% endif %}">
+          <i class="fa-solid fa-house w-4 text-center"></i>
           <span>Dashboard</span>
         </a>
 
-        <a href="{% url 'product_list' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if 'product' in request.resolver_match.view_name %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-capsules w-4 text-center"></i>
-          <span>Products</span>
-        </a>
-
-        <a href="{% url 'stock_adjustment' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if 'stock' in request.resolver_match.view_name %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-boxes-stacked w-4 text-center"></i>
-          <span>Inventory</span>
-        </a>
-
-        <div class="px-2 pt-4 pb-1">
-          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Purchasing</span>
-        </div>
-
-        <a href="{% url 'supplier_list' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if 'supplier' in request.resolver_match.view_name %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-truck w-4 text-center"></i>
-          <span>Suppliers</span>
-        </a>
-
-        <a href="{% url 'purchase_create' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if 'purchase_create' in request.resolver_match.view_name %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-file-invoice w-4 text-center"></i>
-          <span>New Purchase</span>
-        </a>
-
-        <a href="{% url 'purchase_list' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if request.resolver_match.view_name == 'purchase_list' %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-clipboard-list w-4 text-center"></i>
-          <span>Purchase History</span>
-        </a>
-
-        <div class="px-2 pt-4 pb-1">
-          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Billing</span>
-        </div>
-
         <a href="{% url 'pos_billing' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-sm transition-all
-           bg-gradient-to-r from-sky-500 to-blue-500 text-white shadow-md shadow-sky-200 hover:shadow-sky-300 hover:from-sky-600 hover:to-blue-600">
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm transition-all duration-200 hover:translate-x-1
+           bg-gradient-to-r from-sky-500 to-teal-500 text-white shadow-md shadow-sky-200 hover:shadow-sky-300">
           <i class="fa-solid fa-calculator w-4 text-center"></i>
-          <span>POS Terminal</span>
-          <span class="ml-auto bg-white/20 text-white text-[10px] px-1.5 py-0.5 rounded-md font-bold">LIVE</span>
+          <span>Billing POS</span>
+          <span class="ml-auto bg-white/20 text-white text-[10px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider">Fast</span>
         </a>
 
         <a href="{% url 'bill_history' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if 'bill_history' in request.resolver_match.view_name %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 hover:translate-x-1
+           {% if 'bill_history' in request.resolver_match.view_name or 'invoice' in request.resolver_match.view_name %}bg-sky-50 text-sky-600 font-bold{% else %}text-slate-600 hover:bg-sky-50 hover:text-sky-600{% endif %}">
           <i class="fa-solid fa-receipt w-4 text-center"></i>
           <span>Bill History</span>
         </a>
 
         <div class="px-2 pt-4 pb-1">
-          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Analytics</span>
+          <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">Products & Stock</span>
         </div>
 
-        <a href="{% url 'reports' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if 'report' in request.resolver_match.view_name %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-chart-line w-4 text-center"></i>
-          <span>Reports & P&L</span>
+        <a href="{% url 'product_list' %}" @click="sidebarOpen = false"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 hover:translate-x-1
+           {% if request.resolver_match.view_name == 'product_list' %}bg-sky-50 text-sky-600 font-bold{% else %}text-slate-600 hover:bg-sky-50 hover:text-sky-600{% endif %}">
+          <i class="fa-solid fa-capsules w-4 text-center"></i>
+          <span>Product Inventory</span>
+        </a>
+
+        <a href="{% url 'product_add' %}" @click="sidebarOpen = false"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 hover:translate-x-1
+           {% if request.resolver_match.view_name == 'product_add' %}bg-sky-50 text-sky-600 font-bold{% else %}text-slate-600 hover:bg-sky-50 hover:text-sky-600{% endif %}">
+          <i class="fa-solid fa-plus-circle w-4 text-center"></i>
+          <span>Add Product (Normal)</span>
         </a>
 
         <div class="px-2 pt-4 pb-1">
-          <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Settings</span>
+          <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">Excel Reports & Upload</span>
         </div>
 
-        <a href="{% url 'profile' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if request.resolver_match.view_name == 'profile' %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-user-gear w-4 text-center"></i>
-          <span>My Profile</span>
+        <a href="{% url 'reports' %}" @click="sidebarOpen = false"
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 hover:translate-x-1
+           {% if 'report' in request.resolver_match.view_name %}bg-sky-50 text-sky-600 font-bold{% else %}text-slate-600 hover:bg-sky-50 hover:text-sky-600{% endif %}">
+          <i class="fa-solid fa-file-excel w-4 text-center"></i>
+          <span>Excel Import & Export</span>
         </a>
 
-        <a href="{% url 'change_password' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if request.resolver_match.view_name == 'change_password' %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
-          <i class="fa-solid fa-key w-4 text-center"></i>
-          <span>Change Password</span>
-        </a>
+        <div class="px-2 pt-4 pb-1">
+          <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest">Settings</span>
+        </div>
 
         <a href="{% url 'shop_settings' %}" @click="sidebarOpen = false"
-           class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all
-           {% if request.resolver_match.view_name == 'shop_settings' %}bg-sky-50 text-sky-600{% else %}text-slate-600 hover:bg-slate-50 hover:text-sky-600{% endif %}">
+           class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200 hover:translate-x-1
+           {% if request.resolver_match.view_name == 'shop_settings' %}bg-sky-50 text-sky-600 font-bold{% else %}text-slate-600 hover:bg-sky-50 hover:text-sky-600{% endif %}">
           <i class="fa-solid fa-store w-4 text-center"></i>
-          <span>Shop Settings</span>
+          <span>Shop Profile</span>
         </a>
 
 

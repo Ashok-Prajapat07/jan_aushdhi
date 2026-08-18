@@ -27,28 +27,36 @@ class ProductForm(forms.ModelForm):
     class Meta:
         model = Product
         fields = [
-            'name', 'category', 'brand', 'mrp', 'purchase_price',
-            'selling_price', 'current_stock', 'expiry_date',
-            'batch_no', 'hsn_code', 'gst_percent', 'low_stock_threshold'
+            'name', 'pack_size', 'quantity', 'batch_no', 'expiry_date',
+            'mrp', 'selling_price', 'category', 'brand', 'purchase_price',
+            'hsn_code', 'gst_percent', 'low_stock_threshold'
         ]
         widgets = {
             'name': forms.TextInput(attrs={
                 'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
-                'placeholder': 'Medicine Name'
+                'placeholder': 'Product / Medicine Name'
             }),
-            'category': forms.Select(attrs={
-                'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm bg-white'
-            }),
-            'brand': forms.TextInput(attrs={
+            'pack_size': forms.NumberInput(attrs={
                 'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
-                'placeholder': 'Manufacturer / Brand'
+                'placeholder': 'Pack Size / Unit (e.g. 10 per strip)',
+                'min': '1',
+                'id': 'id_pack_size'
+            }),
+            'quantity': forms.NumberInput(attrs={
+                'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
+                'placeholder': 'Quantity of Packs (e.g. 10)',
+                'min': '0',
+                'id': 'id_quantity'
+            }),
+            'batch_no': forms.TextInput(attrs={
+                'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
+                'placeholder': 'e.g. BATCH123'
+            }),
+            'expiry_date': forms.DateInput(attrs={
+                'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
+                'type': 'date'
             }),
             'mrp': forms.NumberInput(attrs={
-                'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
-                'step': '0.01',
-                'placeholder': '0.00'
-            }),
-            'purchase_price': forms.NumberInput(attrs={
                 'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
                 'step': '0.01',
                 'placeholder': '0.00'
@@ -58,17 +66,17 @@ class ProductForm(forms.ModelForm):
                 'step': '0.01',
                 'placeholder': '0.00'
             }),
-            'current_stock': forms.NumberInput(attrs={
-                'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
-                'placeholder': '0'
+            'category': forms.Select(attrs={
+                'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm bg-white'
             }),
-            'expiry_date': forms.DateInput(attrs={
+            'brand': forms.TextInput(attrs={
                 'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
-                'type': 'date'
+                'placeholder': 'Manufacturer / Brand'
             }),
-            'batch_no': forms.TextInput(attrs={
+            'purchase_price': forms.NumberInput(attrs={
                 'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
-                'placeholder': 'e.g. BATCH123'
+                'step': '0.01',
+                'placeholder': '0.00'
             }),
             'hsn_code': forms.TextInput(attrs={
                 'class': 'w-full px-4 py-2.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent text-sm',
@@ -82,6 +90,17 @@ class ProductForm(forms.ModelForm):
                 'placeholder': '10'
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['purchase_price'].required = False
+        self.fields['gst_percent'].required = False
+        self.fields['low_stock_threshold'].required = False
+        self.fields['expiry_date'].required = False
+        self.fields['batch_no'].required = False
+        self.fields['category'].required = False
+        self.fields['brand'].required = False
+        self.fields['hsn_code'].required = False
 
 
 class StockAdjustmentForm(forms.ModelForm):

@@ -1,376 +1,323 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}POS Terminal - Jan Aushadhi{% endblock %}
-{% block header_title %}Counter Billing Terminal{% endblock %}
-
-{% block extra_head %}
-<style>
-  .pos-catalog { height: calc(100vh - 220px); }
-  .pos-cart    { height: calc(100vh - 220px); }
-  @media (max-width: 1023px) {
-    .pos-catalog { height: auto; min-height: 320px; max-height: 55vh; }
-    .pos-cart    { height: auto; max-height: 60vh; }
-  }
-</style>
-{% endblock %}
+{% block title %}Medical Billing POS - Jan Aushadhi{% endblock %}
 
 {% block content %}
 <div x-data="{
+  searchQuery: '',
+  searchBy: 'name',
+  searchResults: [],
+  searching: false,
   cart: [],
-  activeTab: 'catalog',
-  discount_percent: 0,
-  discount_flat: 0,
-  payment_mode: 'CASH',
-  customer_name: 'Counter Customer',
+  customer_name: '',
   customer_phone: '',
-  cash_paid: 0.00,
-  upi_paid: 0.00,
-  card_paid: 0.00,
-  showCheckoutModal: false,
+  doctor_name: '',
+  other_info: '',
+  payment_mode: 'CASH',
+  discount_flat: 0,
 
-  addItem(item) {
-    let exists = this.cart.find(c => c.id === item.id);
-    if (exists) {
-      if (exists.qty >= item.stock) {
-        window.dispatchEvent(new CustomEvent('notify', { detail: { message: 'Stock limit: ' + item.stock + ' for ' + item.name, type: 'error' } }));
-        return;
-      }
-      exists.qty++;
+  async fetchProducts() {
+    if (!this.searchQuery.trim() && this.searchQuery.length === 0) {
+      this.searchResults = [];
+      return;
+    }
+    this.searching = true;
+    try {
+      let url = '{% url 'api_product_search' %}?query=' + encodeURIComponent(this.searchQuery) + '&by=' + this.searchBy;
+      let res = await fetch(url);
+      let data = await res.json();
+      this.searchResults = data.products || [];
+    } catch (e) { console.error(e); }
+    this.searching = false;
+  },
+
+  addItem(prod) {
+    let existing = this.cart.find(item => item.id === prod.id);
+    if (existing) {
+      existing.qty = parseFloat((existing.qty + 1).toFixed(2));
+      existing.units = parseFloat((existing.qty * existing.pack_size).toFixed(2));
+      existing.total = parseFloat((existing.qty * existing.price).toFixed(2));
     } else {
-      this.cart.push({ ...item, qty: 1 });
+      this.cart.push({
+        id: prod.id,
+        name: prod.name,
+        pack_size: prod.pack_size,
+        qty: 1,
+        units: prod.pack_size,
+        exp: prod.exp || 'N/A',
+        mrp: prod.mrp,
+        price: prod.price,
+        stock: prod.stock,
+        total: prod.price
+      });
     }
-    window.dispatchEvent(new CustomEvent('notify', { detail: { message: item.name + ' added to cart', type: 'success' } }));
-    if (window.innerWidth < 1024) this.activeTab = 'cart';
+    this.searchQuery = '';
+    this.searchResults = [];
   },
 
-  updateQty(item, change) {
-    let exists = this.cart.find(c => c.id === item.id);
-    if (exists) {
-      let nextQty = exists.qty + change;
-      if (nextQty <= 0) { this.removeItem(exists.id); }
-      else if (nextQty > item.stock) {
-        window.dispatchEvent(new CustomEvent('notify', { detail: { message: 'Max stock: ' + item.stock, type: 'error' } }));
-      } else { exists.qty = nextQty; }
-    }
+  onQtyChange(item) {
+    let q = parseFloat(item.qty) || 0;
+    if (q < 0) q = 0;
+    item.qty = q;
+    item.units = parseFloat((q * item.pack_size).toFixed(2));
+    item.total = parseFloat((q * item.price).toFixed(2));
   },
 
-  removeItem(id) { this.cart = this.cart.filter(c => c.id !== id); },
+  onUnitsChange(item) {
+    let u = parseFloat(item.units) || 0;
+    if (u < 0) u = 0;
+    item.units = u;
+    item.qty = item.pack_size > 0 ? parseFloat((u / item.pack_size).toFixed(2)) : 0;
+    item.total = parseFloat((item.qty * item.price).toFixed(2));
+  },
 
-  getSubtotal() { return this.cart.reduce((s,c) => s + c.selling_price * c.qty, 0); },
-  getGSTAmount() { return this.cart.reduce((s,c) => s + c.selling_price * c.qty * (c.gst/100), 0); },
+  removeItem(id) { this.cart = this.cart.filter(item => item.id !== id); },
+
+  getSubtotal() {
+    return this.cart.reduce((s, item) => s + (parseFloat(item.total) || 0), 0);
+  },
 
   getGrandTotal() {
-    let total = this.getSubtotal() + this.getGSTAmount();
-    let disc = total * (this.discount_percent / 100) + parseFloat(this.discount_flat || 0);
-    let grand = total - disc;
-    return grand > 0 ? grand : 0;
-  },
-
-  getChangeReturned() {
-    if (this.payment_mode === 'CASH') {
-      let paid = parseFloat(this.cash_paid) || 0;
-      let grand = this.getGrandTotal();
-      return paid > grand ? paid - grand : 0;
-    }
-    return 0;
-  },
-
-  isCheckoutValid() {
-    if (this.cart.length === 0) return false;
-    let grand = this.getGrandTotal();
-    if (this.payment_mode === 'CASH') return (parseFloat(this.cash_paid) || 0) >= grand;
-    if (this.payment_mode === 'MIXED') {
-      let total = (parseFloat(this.cash_paid)||0)+(parseFloat(this.upi_paid)||0)+(parseFloat(this.card_paid)||0);
-      return total >= grand;
-    }
-    return true;
+    let total = this.getSubtotal() - (parseFloat(this.discount_flat) || 0);
+    return total > 0 ? total : 0;
   }
 }">
 
-  <!-- ===== MOBILE TAB BAR ===== -->
-  <div class="lg:hidden flex rounded-2xl bg-white border border-slate-100 shadow-sm mb-4 p-1 gap-1">
-    <button @click="activeTab = 'catalog'"
-            :class="activeTab === 'catalog' ? 'bg-sky-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'"
-            class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all">
-      <i class="fa-solid fa-pills"></i> Catalog
-    </button>
-    <button @click="activeTab = 'cart'"
-            :class="activeTab === 'cart' ? 'bg-sky-500 text-white shadow-md' : 'text-slate-500 hover:bg-slate-50'"
-            class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all relative">
-      <i class="fa-solid fa-cart-shopping"></i> Cart
-      <span x-show="cart.length > 0"
-            class="absolute top-1.5 right-4 w-5 h-5 bg-rose-500 text-white text-[10px] font-black rounded-full flex items-center justify-center"
-            x-text="cart.length"></span>
-    </button>
-  </div>
-
-  <!-- ===== MAIN POS GRID ===== -->
-  <div class="flex flex-col lg:flex-row gap-4 lg:gap-6">
-
-    <!-- ====== LEFT: CATALOG PANEL ====== -->
-    <div class="flex-1 flex flex-col bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden"
-         :class="{ 'hidden lg:flex': activeTab !== 'catalog' }">
-
-      <!-- Search & Filter Header -->
-      <div class="p-4 border-b border-slate-50 space-y-3">
-        <div class="flex items-center justify-between">
-          <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
-            <i class="fa-solid fa-pills text-sky-500"></i> Medicine Catalog
-          </h3>
-          <span class="text-xs text-slate-400 font-semibold bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
-            Search & Add
-          </span>
-        </div>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <div class="relative flex-1">
-            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-300">
-              <i class="fa-solid fa-barcode text-sm"></i>
-            </div>
-            <input type="text" name="pos_search" id="posSearch"
-                   class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400 text-sm transition-all"
-                   placeholder="Search medicine / scan barcode..."
-                   hx-get="{% url 'api_product_search' %}"
-                   hx-target="#pos-catalog-grid"
-                   hx-trigger="keyup changed delay:200ms"
-                   hx-include="[name='pos_category']">
-          </div>
-          <select name="pos_category" id="posCategory"
-                  class="w-full sm:w-44 px-3 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-400 text-sm bg-white"
-                  hx-get="{% url 'api_product_search' %}"
-                  hx-target="#pos-catalog-grid"
-                  hx-include="[name='pos_search']">
-            <option value="">All Categories</option>
-            {% for cat in categories %}
-              <option value="{{ cat.pk }}">{{ cat.name }}</option>
-            {% endfor %}
-          </select>
-        </div>
+  <!-- Customer Info Bar (Top Horizontal) -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm px-5 py-4 mb-4">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div>
+        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Customer Name</label>
+        <input type="text" x-model="customer_name" placeholder="Customer name..."
+               class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-semibold">
       </div>
-
-      <!-- Catalog Grid -->
-      <div id="pos-catalog-grid" class="flex-1 overflow-y-auto no-scrollbar p-4 pos-catalog">
-        {% include 'billing/partials/pos_product_grid.html' %}
+      <div>
+        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Phone <span class="text-slate-300">(Optional)</span></label>
+        <input type="text" x-model="customer_phone" placeholder="Mobile no..."
+               class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-semibold">
+      </div>
+      <div>
+        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Doctor Name <span class="text-slate-300">(Optional)</span></label>
+        <input type="text" x-model="doctor_name" placeholder="Doctor name..."
+               class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-semibold">
+      </div>
+      <div>
+        <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Other <span class="text-slate-300">(Optional)</span></label>
+        <input type="text" x-model="other_info" placeholder="Prescription no / note..."
+               class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-semibold">
       </div>
     </div>
+  </div>
 
-    <!-- ====== RIGHT: CART PANEL ====== -->
-    <div class="w-full lg:w-80 xl:w-96 flex flex-col bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden"
-         :class="{ 'hidden lg:flex': activeTab !== 'cart' }">
-
-      <!-- Cart Header -->
-      <div class="p-4 border-b border-slate-50 bg-slate-50/50 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-2">
-          <i class="fa-solid fa-cart-shopping text-sky-500"></i>
-          <h3 class="font-bold text-slate-800 text-sm">Checkout Basket</h3>
-        </div>
-        <span class="text-xs bg-sky-100 text-sky-600 font-bold px-2.5 py-1 rounded-full" x-text="cart.length + ' item(s)'"></span>
-      </div>
-
-      <!-- Cart Items -->
-      <div class="flex-1 overflow-y-auto p-3 space-y-2 no-scrollbar pos-cart">
-        <template x-for="item in cart" :key="item.id">
-          <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-start gap-2 fade-in">
-            <div class="flex-1 min-w-0">
-              <p class="text-slate-900 font-bold text-xs leading-tight truncate" x-text="item.name"></p>
-              <p class="text-[10px] text-slate-400 font-semibold mt-0.5">Batch: <span x-text="item.batch"></span> | GST: <span x-text="item.gst + '%'"></span></p>
-              <p class="text-xs font-black text-slate-900 mt-1">₹<span x-text="(item.selling_price * item.qty).toFixed(2)"></span>
-                <span class="text-[10px] text-slate-400 font-medium ml-1">@₹<span x-text="item.selling_price.toFixed(2)"></span></span>
-              </p>
-            </div>
-            <div class="flex flex-col items-end gap-1.5 shrink-0">
-              <div class="flex items-center gap-1">
-                <button type="button" @click="updateQty(item, -1)"
-                        class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center font-black text-sm focus:outline-none">−</button>
-                <span class="w-7 text-center text-xs font-black text-slate-900" x-text="item.qty"></span>
-                <button type="button" @click="updateQty(item, 1)"
-                        class="w-7 h-7 rounded-lg bg-sky-50 border border-sky-100 text-sky-600 hover:bg-sky-100 flex items-center justify-center font-black text-sm focus:outline-none">+</button>
-              </div>
-              <button type="button" @click="removeItem(item.id)"
-                      class="text-[10px] text-rose-500 font-bold hover:underline focus:outline-none">Remove</button>
-            </div>
-          </div>
-        </template>
-
-        <!-- Empty state -->
-        <template x-if="cart.length === 0">
-          <div class="h-full flex items-center justify-center flex-col text-slate-200 py-16 gap-3">
-            <i class="fa-solid fa-prescription-bottle-medical text-5xl"></i>
-            <div class="text-center">
-              <p class="text-sm font-bold text-slate-300">Cart is Empty</p>
-              <p class="text-xs text-slate-300 mt-0.5">Search & add medicines to begin</p>
-            </div>
-          </div>
-        </template>
-      </div>
-
-      <!-- Summary & Checkout Footer -->
-      <div class="p-4 border-t border-slate-100 bg-slate-50/50 space-y-3 shrink-0">
-
-        <!-- Discount Row -->
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Discount %</label>
-            <input type="number" x-model.number="discount_percent" min="0" max="100"
-                   class="w-full px-2.5 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-400 text-xs text-right font-semibold">
-          </div>
-          <div>
-            <label class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">Flat Disc. ₹</label>
-            <input type="number" x-model.number="discount_flat" min="0"
-                   class="w-full px-2.5 py-2 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-400 text-xs text-right font-semibold">
-          </div>
-        </div>
-
-        <!-- Totals -->
-        <div class="bg-white rounded-xl border border-slate-100 p-3 space-y-1.5 text-xs font-semibold">
-          <div class="flex justify-between text-slate-500">
-            <span>Subtotal</span>
-            <span x-text="'₹' + getSubtotal().toFixed(2)"></span>
-          </div>
-          <div class="flex justify-between text-slate-500">
-            <span>GST</span>
-            <span x-text="'₹' + getGSTAmount().toFixed(2)"></span>
-          </div>
-          <div class="flex justify-between text-slate-900 font-black text-base pt-1.5 border-t border-slate-100">
-            <span>Total</span>
-            <span x-text="'₹' + getGrandTotal().toFixed(2)"></span>
-          </div>
-        </div>
-
-        <button type="button" @click="showCheckoutModal = true" :disabled="cart.length === 0"
-                class="w-full bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 disabled:opacity-40 text-white font-bold py-3.5 rounded-xl transition-all shadow-md shadow-emerald-100 flex items-center justify-center gap-2 text-sm focus:outline-none">
-          <i class="fa-solid fa-cash-register"></i> Pay & Print Bill
+  <!-- Search Bar (Full Width) -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm px-4 py-3 mb-4">
+    <div class="flex items-center gap-3">
+      <!-- Search Input -->
+      <div class="relative flex-1">
+        <span class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+          <i class="fa-solid fa-magnifying-glass text-sm"></i>
+        </span>
+        <input type="text"
+               x-model="searchQuery"
+               @input.debounce.150ms="fetchProducts()"
+               :placeholder="searchBy === 'name' ? 'Search by medicine name...' : searchBy === 'batch' ? 'Search by batch no...' : 'Search by HSN code...'"
+               class="w-full pl-11 pr-10 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-semibold bg-slate-50 focus:bg-white transition-all">
+        <button x-show="searchQuery" @click="searchQuery = ''; searchResults = []" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+          <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <!-- ====== CHECKOUT MODAL ====== -->
-      <div x-show="showCheckoutModal"
-           class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4"
-           style="display:none"
-           x-transition:enter="transition ease-out duration-200"
-           x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100"
-           x-transition:leave="transition ease-in duration-150"
-           x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
-        <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" @click="showCheckoutModal = false"></div>
+      <!-- Search By Dropdown -->
+      <div class="flex-shrink-0">
+        <select x-model="searchBy" @change="fetchProducts()"
+                class="px-4 py-3 rounded-xl border border-slate-200 text-sm font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer">
+          <option value="name">Product Name</option>
+          <option value="batch">Batch No</option>
+          <option value="hsn">HSN Code</option>
+        </select>
+      </div>
+    </div>
 
-        <div class="relative bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl z-10 overflow-hidden max-h-[90vh] flex flex-col fade-in">
-
-          <!-- Modal Header -->
-          <div class="p-5 border-b border-slate-50 flex items-center justify-between shrink-0">
-            <div>
-              <h4 class="font-bold text-slate-900 text-base">Complete Payment</h4>
-              <p class="text-xs text-slate-400 mt-0.5">Total: <span class="text-emerald-600 font-black text-sm" x-text="'₹' + getGrandTotal().toFixed(2)"></span></p>
+    <!-- Search Results Dropdown -->
+    <div x-show="searchResults.length > 0"
+         @click.outside="searchResults = []"
+         class="mt-2 bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 max-h-72 overflow-y-auto divide-y divide-slate-100">
+      <template x-for="p in searchResults" :key="p.id">
+        <div @click="addItem(p)"
+             class="flex items-center justify-between gap-4 px-4 py-3 hover:bg-sky-50 transition-colors cursor-pointer">
+          <div class="flex-1 min-w-0">
+            <div class="font-extrabold text-slate-900 text-sm truncate" x-text="p.name"></div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-500 mt-0.5">
+              <span>Batch: <strong class="text-slate-700" x-text="p.batch || 'N/A'"></strong></span>
+              <span>Pack: <strong class="text-sky-600" x-text="p.pack_size"></strong></span>
+              <span>Exp: <strong class="text-slate-700" x-text="p.exp"></strong></span>
+              <span>Stock: <strong class="text-emerald-600" x-text="p.stock"></strong></span>
             </div>
-            <button type="button" @click="showCheckoutModal = false"
-                    class="w-8 h-8 rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center focus:outline-none">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
           </div>
+          <div class="text-right flex-shrink-0">
+            <div class="font-black text-emerald-600 text-base">₹<span x-text="p.price.toFixed(2)"></span></div>
+            <div class="text-[10px] text-slate-400 font-semibold">MRP ₹<span x-text="p.mrp.toFixed(2)"></span></div>
+          </div>
+        </div>
+      </template>
 
-          <!-- Modal Form -->
-          <div class="overflow-y-auto flex-1">
-            <form action="{% url 'checkout' %}" method="POST" class="p-5 space-y-4">
-              {% csrf_token %}
-              <input type="hidden" name="cart_data" :value="JSON.stringify(cart)">
-              <input type="hidden" name="discount_percent" :value="discount_percent">
-              <input type="hidden" name="discount_flat" :value="discount_flat">
-              <input type="hidden" name="change_returned" :value="getChangeReturned()">
+      <!-- No results found -->
+      <div x-show="searchResults.length === 0 && searchQuery.length > 0 && !searching"
+           class="px-4 py-4 text-sm text-slate-400 font-semibold text-center">
+        No products found for "<span x-text="searchQuery"></span>"
+      </div>
+    </div>
+  </div>
 
-              <!-- Customer Info -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div class="sm:col-span-2">
-                  <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Customer Name</label>
-                  <input type="text" name="customer_name" x-model="customer_name" required
-                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-sky-400 focus:outline-none text-sm">
+  <!-- Billing Table -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-4">
+    <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+      <h2 class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+        <i class="fa-solid fa-list-check text-sky-500"></i> Bill Items
+        <span class="text-xs font-bold text-sky-600 bg-sky-50 px-2.5 py-0.5 rounded-full border border-sky-100" x-text="cart.length + ' items'"></span>
+      </h2>
+      <button type="button" @click="cart = []" x-show="cart.length > 0"
+              class="text-xs text-rose-500 hover:text-rose-700 font-bold flex items-center gap-1">
+        <i class="fa-solid fa-trash"></i> Clear All
+      </button>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-100 text-slate-400 text-[11px] font-extrabold uppercase tracking-wider">
+            <th class="px-4 py-3 text-center w-10">S.No</th>
+            <th class="px-4 py-3">Product Name</th>
+            <th class="px-4 py-3 text-center w-32">Unit (Pack Size)</th>
+            <th class="px-4 py-3 text-center w-36">Qty (Packs)</th>
+            <th class="px-4 py-3 text-center w-36">Units (Tablets)</th>
+            <th class="px-4 py-3 w-24">Expire</th>
+            <th class="px-4 py-3 text-right w-32">Rate (₹)</th>
+            <th class="px-4 py-3 text-right w-32">Amount (₹)</th>
+            <th class="px-4 py-3 text-center w-12"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <template x-for="(item, index) in cart" :key="item.id">
+            <tr class="hover:bg-slate-50/60 transition-colors">
+              <td class="px-4 py-3 text-center text-slate-400 font-bold text-xs" x-text="index + 1"></td>
+              <td class="px-4 py-3">
+                <div class="font-extrabold text-slate-900" x-text="item.name"></div>
+                <div class="text-[11px] text-slate-400 font-semibold">MRP: ₹<span x-text="item.mrp.toFixed(2)"></span></div>
+              </td>
+
+              <!-- Pack Size (Unit) - readonly display -->
+              <td class="px-4 py-3 text-center">
+                <span class="bg-sky-50 text-sky-700 font-extrabold text-xs px-3 py-1.5 rounded-xl border border-sky-100" x-text="item.pack_size"></span>
+              </td>
+
+              <!-- Qty (Packs) - Editable, updates Units auto -->
+              <td class="px-4 py-3 text-center">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" @click="item.qty = Math.max(0, parseFloat((item.qty - 1).toFixed(2))); onQtyChange(item)"
+                          class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-700 font-bold flex items-center justify-center text-xs">-</button>
+                  <input type="number" step="0.5" min="0"
+                         x-model="item.qty"
+                         @input="onQtyChange(item)"
+                         @change="onQtyChange(item)"
+                         class="w-14 text-center text-sm font-bold border border-slate-200 rounded-lg py-1 focus:outline-none focus:ring-2 focus:ring-sky-400">
+                  <button type="button" @click="item.qty = parseFloat((item.qty + 1).toFixed(2)); onQtyChange(item)"
+                          class="w-6 h-6 rounded-lg bg-slate-100 hover:bg-green-100 text-slate-700 font-bold flex items-center justify-center text-xs">+</button>
                 </div>
-                <div class="sm:col-span-2">
-                  <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Mobile (Optional)</label>
-                  <input type="text" name="customer_phone" x-model="customer_phone"
-                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-sky-400 focus:outline-none text-sm"
-                         placeholder="10-digit mobile number">
-                </div>
-                <div class="sm:col-span-1">
-                  <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Doctor's Name</label>
-                  <input type="text" name="doctor_name"
-                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-sky-400 focus:outline-none text-sm"
-                         placeholder="Dr. Name (Optional)">
-                </div>
-                <div class="sm:col-span-1">
-                  <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Prescription No.</label>
-                  <input type="text" name="prescription_no"
-                         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-sky-400 focus:outline-none text-sm"
-                         placeholder="Rx No. (Optional)">
-                </div>
+              </td>
+
+              <!-- Units (Total Tablets) - Editable, updates Qty auto -->
+              <td class="px-4 py-3 text-center">
+                <input type="number" step="1" min="0"
+                       x-model="item.units"
+                       @input="onUnitsChange(item)"
+                       @change="onUnitsChange(item)"
+                       class="w-20 text-center text-sm font-bold border border-emerald-200 rounded-lg py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-emerald-50">
+              </td>
+
+              <td class="px-4 py-3">
+                <span class="text-xs font-bold" :class="item.exp === 'N/A' || item.exp === '' ? 'text-slate-400' : 'text-slate-700'" x-text="item.exp"></span>
+              </td>
+              <td class="px-4 py-3 text-right font-bold text-slate-700">₹<span x-text="item.price.toFixed(2)"></span></td>
+              <td class="px-4 py-3 text-right font-black text-slate-900 text-base">₹<span x-text="item.total.toFixed(2)"></span></td>
+              <td class="px-4 py-3 text-center">
+                <button type="button" @click="removeItem(item.id)"
+                        class="w-7 h-7 rounded-xl bg-rose-50 hover:bg-rose-500 text-rose-500 hover:text-white transition-all flex items-center justify-center">
+                  <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+              </td>
+            </tr>
+          </template>
+
+          <!-- Empty state -->
+          <tr x-show="cart.length === 0">
+            <td colspan="9" class="px-6 py-14 text-center">
+              <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-300 text-2xl mx-auto mb-3">
+                <i class="fa-solid fa-cart-shopping"></i>
               </div>
+              <p class="font-bold text-slate-500 text-sm">Bill is empty</p>
+              <p class="text-xs text-slate-400 mt-1">Search for a medicine above to add items to the bill</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
 
-              <!-- Payment Mode -->
-              <div>
-                <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Payment Method</label>
-                <div class="grid grid-cols-2 gap-2">
-                  <template x-for="mode in [{v:'CASH',l:'Cash',ic:'fa-money-bill'},{v:'UPI',l:'UPI',ic:'fa-mobile-screen'},{v:'CARD',l:'Card',ic:'fa-credit-card'},{v:'MIXED',l:'Mixed',ic:'fa-layer-group'}]" :key="mode.v">
-                    <label class="cursor-pointer">
-                      <input type="radio" name="payment_mode" :value="mode.v" x-model="payment_mode" class="sr-only">
-                      <div :class="payment_mode === mode.v ? 'bg-sky-500 text-white border-sky-500 shadow-md' : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300'"
-                           class="border rounded-xl p-2.5 flex items-center gap-2 text-xs font-bold transition-all">
-                        <i class="fa-solid" :class="mode.ic"></i>
-                        <span x-text="mode.l"></span>
-                      </div>
-                    </label>
-                  </template>
-                </div>
-              </div>
+  <!-- Checkout Summary (Bottom Horizontal) -->
+  <form action="{% url 'checkout' %}" method="POST" class="bg-white rounded-2xl border border-slate-100 shadow-sm px-6 py-5">
+    {% csrf_token %}
+    <input type="hidden" name="cart_data" :value="JSON.stringify(cart)">
+    <input type="hidden" name="customer_name" :value="customer_name || 'Counter Customer'">
+    <input type="hidden" name="customer_phone" :value="customer_phone">
+    <input type="hidden" name="doctor_name" :value="doctor_name">
+    <input type="hidden" name="payment_mode" value="CASH">
 
-              <!-- Cash Fields -->
-              <template x-if="payment_mode === 'CASH'">
-                <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-xl space-y-3">
-                  <div>
-                    <label class="block text-xs font-bold text-emerald-800 mb-1.5">Cash Tendered (₹)</label>
-                    <input type="number" name="cash_paid" x-model.number="cash_paid" required min="0" step="0.01"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-emerald-200 focus:outline-none text-base font-black text-right text-slate-900 bg-white">
-                  </div>
-                  <div class="flex justify-between items-center text-sm font-bold text-emerald-800">
-                    <span>Change to Return:</span>
-                    <span class="text-lg font-black" x-text="'₹' + getChangeReturned().toFixed(2)"></span>
-                  </div>
-                </div>
-              </template>
+    <div class="flex flex-col md:flex-row items-center justify-between gap-6">
 
-              <!-- Mixed Fields -->
-              <template x-if="payment_mode === 'MIXED'">
-                <div class="p-4 bg-indigo-50 border border-indigo-100 rounded-xl space-y-2.5">
-                  <h5 class="text-xs font-bold text-indigo-900 uppercase tracking-wider">Split Payment</h5>
-                  <div class="flex items-center justify-between text-xs font-semibold">
-                    <span class="text-slate-600">Cash (₹)</span>
-                    <input type="number" name="cash_paid" x-model.number="cash_paid" step="0.01"
-                           class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-200 text-right text-xs font-bold">
-                  </div>
-                  <div class="flex items-center justify-between text-xs font-semibold">
-                    <span class="text-slate-600">UPI (₹)</span>
-                    <input type="number" name="upi_paid" x-model.number="upi_paid" step="0.01"
-                           class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-200 text-right text-xs font-bold">
-                  </div>
-                  <div class="flex items-center justify-between text-xs font-semibold">
-                    <span class="text-slate-600">Card (₹)</span>
-                    <input type="number" name="card_paid" x-model.number="card_paid" step="0.01"
-                           class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-200 text-right text-xs font-bold">
-                  </div>
-                  <div class="border-t border-indigo-200 pt-2 flex justify-between text-xs font-black text-indigo-900">
-                    <span>Total Tendered</span>
-                    <span x-text="'₹' + ((parseFloat(cash_paid)||0)+(parseFloat(upi_paid)||0)+(parseFloat(card_paid)||0)).toFixed(2)"></span>
-                  </div>
-                </div>
-              </template>
-
-              <button type="submit" :disabled="!isCheckoutValid()"
-                      class="w-full bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-600 hover:to-green-600 disabled:opacity-40 text-white font-bold py-4 rounded-xl transition-all text-sm focus:outline-none flex items-center justify-center gap-2">
-                <i class="fa-solid fa-print"></i> Generate Sale Bill
-              </button>
-            </form>
+      <!-- Left: Checkout label -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500 to-teal-500 flex items-center justify-center text-white text-base shadow-md">
+          <i class="fa-solid fa-file-invoice"></i>
+        </div>
+        <div>
+          <div class="text-xs font-extrabold text-slate-400 uppercase tracking-wider">Checkout Summary</div>
+          <div class="text-sm font-bold text-slate-600">
+            <span x-text="cart.length"></span> item(s)
           </div>
         </div>
       </div>
 
-    </div><!-- end cart panel -->
-  </div><!-- end main grid -->
+      <!-- Amounts -->
+      <div class="flex items-center gap-8">
+        <div class="text-center">
+          <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Subtotal</div>
+          <div class="text-lg font-black text-slate-800">₹<span x-text="getSubtotal().toFixed(2)"></span></div>
+        </div>
+
+        <!-- Discount -->
+        <div class="text-center">
+          <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Flat Discount (₹)</div>
+          <input type="number" name="discount_flat" x-model.number="discount_flat" min="0" step="0.01" placeholder="0.00"
+                 class="w-24 text-center text-sm font-bold border border-slate-200 rounded-xl py-1.5 focus:outline-none focus:ring-2 focus:ring-sky-400">
+        </div>
+
+        <!-- Grand Total -->
+        <div class="text-center">
+          <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Grand Total</div>
+          <div class="text-2xl font-black text-sky-600">₹<span x-text="getGrandTotal().toFixed(2)"></span></div>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <button type="submit"
+              :disabled="cart.length === 0"
+              class="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-teal-500 hover:from-sky-600 hover:to-teal-600 text-white font-black text-sm shadow-lg shadow-sky-200 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2.5">
+        <i class="fa-solid fa-print text-base"></i> Generate Bill
+      </button>
+    </div>
+  </form>
+
 </div>
 {% endblock %}

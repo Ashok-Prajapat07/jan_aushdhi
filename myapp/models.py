@@ -29,17 +29,19 @@ class Product(models.Model):
     ]
 
     name = models.CharField(max_length=200)
-    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='products')
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='products')
     brand = models.CharField(max_length=100, blank=True, null=True)
+    pack_size = models.PositiveIntegerField(default=1, verbose_name="Unit / Pack Size (e.g. 10 per strip)")
+    quantity = models.PositiveIntegerField(default=0, verbose_name="Quantity (Packs)")
     mrp = models.DecimalField(max_digits=10, decimal_places=2, help_text="Maximum Retail Price")
-    purchase_price = models.DecimalField(max_digits=10, decimal_places=2, help_text="Supplier Purchase Price")
+    purchase_price = models.DecimalField(max_digits=10, decimal_places=2, default=0.0, null=True, blank=True, help_text="Supplier Purchase Price")
     selling_price = models.DecimalField(max_digits=10, decimal_places=2, help_text="Discounted Selling Price")
-    current_stock = models.IntegerField(default=0)
-    expiry_date = models.DateField()
-    batch_no = models.CharField(max_length=50)
+    current_stock = models.IntegerField(default=0, help_text="Total individual units (pack_size * quantity)")
+    expiry_date = models.DateField(null=True, blank=True)
+    batch_no = models.CharField(max_length=50, blank=True, default='')
     hsn_code = models.CharField(max_length=20, blank=True, null=True)
-    gst_percent = models.DecimalField(max_digits=5, decimal_places=2, choices=GST_CHOICES, default=12.0)
-    low_stock_threshold = models.IntegerField(default=10)
+    gst_percent = models.DecimalField(max_digits=5, decimal_places=2, choices=GST_CHOICES, default=12.0, null=True, blank=True)
+    low_stock_threshold = models.IntegerField(default=10, null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -48,7 +50,15 @@ class Product(models.Model):
         ordering = ['name']
 
     def __str__(self):
-        return f"{self.name} (Batch: {self.batch_no})"
+        return f"{self.name} (Batch: {self.batch_no or 'N/A'})"
+
+    def save(self, *args, **kwargs):
+        if not self.pack_size or self.pack_size <= 0:
+            self.pack_size = 1
+        # Sync current_stock based on pack_size * quantity
+        if self.quantity is not None:
+            self.current_stock = self.pack_size * self.quantity
+        super().save(*args, **kwargs)
 
     @property
     def is_low_stock(self):
@@ -217,12 +227,13 @@ class Sale(models.Model):
 class SaleItem(models.Model):
     sale = models.ForeignKey(Sale, on_delete=models.CASCADE, related_name='items')
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='sale_items')
-    quantity = models.PositiveIntegerField()
+    unit = models.DecimalField(max_digits=10, decimal_places=2, default=1.0, help_text="Total units / tablets sold")
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=1.0, help_text="Pack qty sold (e.g. 4.5)")
     mrp = models.DecimalField(max_digits=10, decimal_places=2)
     selling_price = models.DecimalField(max_digits=10, decimal_places=2, help_text="Individual price sold at")
     discount_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.0, help_text="Total item discount")
     gst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=12.0)
-    gst_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    gst_amount = models.DecimalField(max_digits=10, decimal_places=2, default=0.0)
     total_amount = models.DecimalField(max_digits=12, decimal_places=2)
 
     def save(self, *args, **kwargs):

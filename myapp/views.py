@@ -73,58 +73,9 @@ def logout_view(request):
 
 @login_required
 def dashboard(request):
-    today = timezone.now().date()
-    start_of_month = today.replace(day=1)
-
-    total_products = Product.objects.count()
-
-    stock_value_query = Product.objects.aggregate(
-        total_val=Sum(F('current_stock') * F('purchase_price'))
-    )
-    current_stock_value = stock_value_query['total_val'] or 0.0
-
-    today_sales_query = Sale.objects.filter(sale_date__date=today).aggregate(total=Sum('grand_total'))
-    today_sale = today_sales_query['total'] or 0.0
-
-    monthly_sales_query = Sale.objects.filter(sale_date__date__gte=start_of_month).aggregate(total=Sum('grand_total'))
-    monthly_sale = monthly_sales_query['total'] or 0.0
-
-    low_stock_count = Product.objects.filter(current_stock__lte=F('low_stock_threshold')).count()
-
-    near_expiry_count = 0
-    for p in Product.objects.all():
-        if p.is_near_expiry or p.is_expired:
-            near_expiry_count += 1
-
-    recent_transactions = Sale.objects.all().order_by('-sale_date')[:5]
-
-    last_7_days = []
-    daily_sales = []
-    for i in range(6, -1, -1):
-        day = today - datetime.timedelta(days=i)
-        last_7_days.append(day.strftime('%d %b'))
-        day_sales = Sale.objects.filter(sale_date__date=day).aggregate(total=Sum('grand_total'))['total'] or 0.0
-        daily_sales.append(float(day_sales))
-
-    top_selling_items = SaleItem.objects.values('product__name').annotate(
-        total_qty=Sum('quantity')
-    ).order_by('-total_qty')[:5]
-
-    top_products_labels = [item['product__name'] for item in top_selling_items]
-    top_products_data = [item['total_qty'] for item in top_selling_items]
-
+    recent_transactions = Sale.objects.all().order_by('-sale_date')[:25]
     context = {
-        'total_products': total_products,
-        'current_stock_value': current_stock_value,
-        'today_sale': today_sale,
-        'monthly_sale': monthly_sale,
-        'low_stock_count': low_stock_count,
-        'near_expiry_count': near_expiry_count,
         'recent_transactions': recent_transactions,
-        'last_7_days': last_7_days,
-        'daily_sales': daily_sales,
-        'top_products_labels': top_products_labels,
-        'top_products_data': top_products_data,
     }
     return render(request, 'core/dashboard.html', context)
 
@@ -493,53 +444,57 @@ def purchase_create(request):
 
 @login_required
 def pos_billing(request):
-    products = Product.objects.filter(current_stock__gt=0)
-    categories = Category.objects.all()
-
-    context = {
-        'products': products[:12],
-        'categories': categories,
-    }
-    return render(request, 'billing/pos.html', context)
+    products = Product.objects.all().order_by('name')[:30]
+    return render(request, 'billing/pos.html', {'products': products})
 
 
 @login_required
 def api_product_search(request):
-    query = request.GET.get('query', '')
-    category_id = request.GET.get('category', '')
-
-    products = Product.objects.filter(current_stock__gt=0)
-
-    if category_id:
-        products = products.filter(category_id=category_id)
+    query = request.GET.get('query', '').strip()
+    search_by = request.GET.get('by', 'name').strip().lower()
+    products = Product.objects.all()
 
     if query:
-        products = products.filter(
-            Q(name__icontains=query) |
-            Q(batch_no__icontains=query) |
-            Q(brand__icontains=query) |
-            Q(hsn_code__icontains=query)
-        )
+        if search_by == 'batch':
+            p1 = products.filter(batch_no__istartswith=query)
+            p2 = products.filter(batch_no__icontains=query).exclude(id__in=p1.values_list('id', flat=True))
+            matched = list(p1[:30]) + list(p2[:30])
+        elif search_by == 'hsn':
+            p1 = products.filter(hsn_code__istartswith=query)
+            p2 = products.filter(hsn_code__icontains=query).exclude(id__in=p1.values_list('id', flat=True))
+            matched = list(p1[:30]) + list(p2[:30])
+        else: # name
+            p1 = products.filter(name__istartswith=query)
+            p2 = products.filter(name__icontains=query).exclude(id__in=p1.values_list('id', flat=True))
+            matched = list(p1[:30]) + list(p2[:30])
+    else:
+        matched = products.order_by('name')[:30]
 
-    return render(request, 'billing/partials/pos_product_grid.html', {'products': products[:20]})
+    results = []
+    for p in matched[:40]:
+        results.append({
+            'id': p.pk,
+            'name': p.name,
+            'pack_size': p.pack_size or 1,
+            'stock': p.current_stock,
+            'batch': p.batch_no or '',
+            'exp': p.expiry_date.strftime('%Y-%m-%d') if p.expiry_date else 'N/A',
+            'mrp': float(p.mrp),
+            'price': float(p.selling_price),
+            'hsn': p.hsn_code or '',
+        })
+
+    return JsonResponse({'products': results})
 
 
 @login_required
 def checkout(request):
     if request.method == 'POST':
-        customer_name = request.POST.get('customer_name', 'Counter Customer')
-        customer_phone = request.POST.get('customer_phone', '')
+        customer_name = request.POST.get('customer_name', '').strip() or 'Counter Customer'
+        customer_phone = request.POST.get('customer_phone', '').strip()
         doctor_name = request.POST.get('doctor_name', '').strip() or None
-        prescription_no = request.POST.get('prescription_no', '').strip() or None
         payment_mode = request.POST.get('payment_mode', 'CASH')
-
-        discount_percent = Decimal(request.POST.get('discount_percent', '0.0') or '0.0')
         discount_flat = Decimal(request.POST.get('discount_flat', '0.0') or '0.0')
-
-        cash_paid = Decimal(request.POST.get('cash_paid', '0.0') or '0.0')
-        upi_paid = Decimal(request.POST.get('upi_paid', '0.0') or '0.0')
-        card_paid = Decimal(request.POST.get('card_paid', '0.0') or '0.0')
-        change_returned = Decimal(request.POST.get('change_returned', '0.0') or '0.0')
 
         cart_data_raw = request.POST.get('cart_data')
 
@@ -555,51 +510,46 @@ def checkout(request):
 
             with transaction.atomic():
                 subtotal = Decimal('0.00')
-                total_gst = Decimal('0.00')
                 items_to_save = []
 
                 for item in cart_items:
                     prod_id = item['id']
-                    qty = int(item['qty'])
+                    qty = Decimal(str(item.get('qty', 1))) # Pack Qty e.g. 4.5
+                    units = Decimal(str(item.get('units', 1))) # Total units e.g. 45
+                    row_total = Decimal(str(item.get('total', 0))) # Total row amount
 
                     product = Product.objects.select_for_update().get(pk=prod_id)
-
-                    if product.current_stock < qty:
-                        raise ValueError(f"Insufficient stock for '{product.name}'. Available: {product.current_stock}, Requested: {qty}")
 
                     mrp = product.mrp
                     selling_price = product.selling_price
                     gst_percent = product.gst_percent
 
-                    row_base = selling_price * qty
-                    row_gst = row_base * (gst_percent / 100)
-                    row_total = row_base + row_gst
+                    if row_total <= 0:
+                        row_total = qty * Decimal(str(selling_price))
 
-                    subtotal += row_base
-                    total_gst += row_gst
+                    subtotal += row_total
 
-                    product.current_stock -= qty
-                    product.save()
+                    # Deduct total pieces/stock
+                    total_units_sold = int(units)
+                    if product.current_stock > 0:
+                        product.current_stock = max(0, product.current_stock - total_units_sold)
+                        if product.pack_size > 0:
+                            product.quantity = product.current_stock // product.pack_size
+                        product.save()
 
                     sale_item = SaleItem(
                         product=product,
+                        unit=units,
                         quantity=qty,
                         mrp=mrp,
                         selling_price=selling_price,
                         gst_percent=gst_percent,
-                        gst_amount=row_gst,
+                        gst_amount=Decimal('0.00'),
                         total_amount=row_total
                     )
                     items_to_save.append(sale_item)
 
-                temp_total = subtotal + total_gst
-                disc_amt = Decimal('0.00')
-                if discount_percent > 0:
-                    disc_amt += temp_total * (discount_percent / 100)
-                if discount_flat > 0:
-                    disc_amt += discount_flat
-
-                grand_total = temp_total - disc_amt
+                grand_total = subtotal - discount_flat
                 if grand_total < 0:
                     grand_total = Decimal('0.00')
 
@@ -607,17 +557,11 @@ def checkout(request):
                     customer_name=customer_name,
                     customer_phone=customer_phone,
                     doctor_name=doctor_name,
-                    prescription_no=prescription_no,
                     subtotal=subtotal,
-                    discount_percent=discount_percent,
                     discount_flat=discount_flat,
-                    gst_amount=total_gst,
+                    gst_amount=Decimal('0.00'),
                     grand_total=grand_total,
                     payment_mode=payment_mode,
-                    cash_paid=cash_paid,
-                    upi_paid=upi_paid,
-                    card_paid=card_paid,
-                    change_returned=change_returned,
                     user=request.user
                 )
 
@@ -628,9 +572,6 @@ def checkout(request):
             messages.success(request, f"Bill #{sale.bill_no} generated successfully.")
             return redirect('invoice_detail', pk=sale.pk)
 
-        except ValueError as ve:
-            messages.error(request, str(ve))
-            return redirect('pos_billing')
         except Exception as e:
             messages.error(request, f"Checkout failed: {str(e)}")
             return redirect('pos_billing')

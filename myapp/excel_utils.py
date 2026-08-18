@@ -173,7 +173,7 @@ def parse_date(val):
 
 
 def process_product_excel(uploaded_file):
-    """Processes an uploaded Excel file to bulk create/update Products."""
+    """Processes an uploaded Excel file to bulk create/update Products with unit/qty logic."""
     wb = openpyxl.load_workbook(uploaded_file, data_only=True)
     ws = wb.active
 
@@ -190,7 +190,7 @@ def process_product_excel(uploaded_file):
     def get_val(row_vals, possible_names, default=None):
         for name in possible_names:
             for idx, h in enumerate(header):
-                if name in h:
+                if name == h or name in h:
                     val = row_vals[idx]
                     return val if val is not None else default
         return default
@@ -200,58 +200,61 @@ def process_product_excel(uploaded_file):
             continue
 
         try:
-            name = str(get_val(row_vals, ["product name", "name"], "")).strip()
-            cat_name = str(get_val(row_vals, ["category"], "General")).strip()
-            brand = str(get_val(row_vals, ["brand"], "")).strip()
-            mrp = Decimal(str(get_val(row_vals, ["mrp"], 0)))
-            purchase_price = Decimal(str(get_val(row_vals, ["purchase price"], 0)))
-            selling_price = Decimal(str(get_val(row_vals, ["selling price"], 0)))
-            current_stock = int(get_val(row_vals, ["current stock", "stock"], 0))
-            expiry_val = get_val(row_vals, ["expiry date", "expiry"], None)
+            name = str(get_val(row_vals, ["product", "product name", "name", "medicine"], "")).strip()
+            pack_size_val = get_val(row_vals, ["pack size(unit)", "pack size", "unit", "pack_size", "pack"], 1)
+            try:
+                pack_size = max(1, int(float(str(pack_size_val))))
+            except Exception:
+                pack_size = 1
+
+            batch_no = str(get_val(row_vals, ["batch", "batch_no", "batch no"], "BATCH1")).strip()
+            expiry_val = get_val(row_vals, ["exp", "exp date", "expiry date", "expiry_date", "expiry"], None)
             expiry_date = parse_date(expiry_val)
-            batch_no = str(get_val(row_vals, ["batch no", "batch"], "BATCH1")).strip()
-            hsn_code = str(get_val(row_vals, ["hsn code", "hsn"], "")).strip()
-            gst_percent = Decimal(str(get_val(row_vals, ["gst %", "gst"], 12.0)))
-            low_stock_threshold = int(get_val(row_vals, ["low stock threshold", "threshold"], 10))
+
+            qty_val = get_val(row_vals, ["qty", "quantity", "packs"], 0)
+            try:
+                qty = max(0, int(float(str(qty_val))))
+            except Exception:
+                qty = 0
+
+            mrp_val = get_val(row_vals, ["mrp"], 0)
+            try:
+                mrp = Decimal(str(mrp_val))
+            except Exception:
+                mrp = Decimal('0.00')
+
+            sale_price_val = get_val(row_vals, ["sale price", "selling price", "selling_price", "saleprice"], mrp)
+            try:
+                sale_price = Decimal(str(sale_price_val))
+            except Exception:
+                sale_price = mrp
 
             if not name:
                 errors.append(f"Row {row_idx}: Product Name is missing.")
                 continue
 
-            category, _ = Category.objects.get_or_create(name=cat_name or "General")
-
             product, created = Product.objects.get_or_create(
                 name=name,
                 batch_no=batch_no,
                 defaults={
-                    'category': category,
-                    'brand': brand or None,
-                    'mrp': mrp,
-                    'purchase_price': purchase_price,
-                    'selling_price': selling_price if selling_price > 0 else mrp,
-                    'current_stock': current_stock,
+                    'pack_size': pack_size,
+                    'quantity': qty,
+                    'current_stock': pack_size * qty,
                     'expiry_date': expiry_date,
-                    'hsn_code': hsn_code or None,
-                    'gst_percent': gst_percent,
-                    'low_stock_threshold': low_stock_threshold,
+                    'mrp': mrp,
+                    'selling_price': sale_price if sale_price > 0 else mrp,
                 }
             )
 
             if created:
                 created_count += 1
             else:
-                product.category = category
-                if brand:
-                    product.brand = brand
-                product.mrp = mrp
-                product.purchase_price = purchase_price
-                product.selling_price = selling_price if selling_price > 0 else mrp
-                product.current_stock += current_stock
+                product.pack_size = pack_size
+                product.quantity += qty
+                product.current_stock = product.pack_size * product.quantity
                 product.expiry_date = expiry_date
-                if hsn_code:
-                    product.hsn_code = hsn_code
-                product.gst_percent = gst_percent
-                product.low_stock_threshold = low_stock_threshold
+                product.mrp = mrp
+                product.selling_price = sale_price if sale_price > 0 else mrp
                 product.save()
                 updated_count += 1
 
