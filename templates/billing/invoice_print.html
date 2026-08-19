@@ -128,8 +128,6 @@
           <th style="width:40px;">Exp</th>
           <th style="width:35px;">Qty</th>
           <th style="width:55px;">MRP</th>
-          <th style="width:60px;">Dis.<br>Amount</th>
-          <th style="width:40px;">Tax<br>%</th>
           <th style="width:65px;">Amount<br>(Rs.)</th>
         </tr>
       </thead>
@@ -148,8 +146,6 @@
           </td>
           <td style="text-align:center;">{{ item.quantity }}</td>
           <td style="text-align:right;">{{ item.mrp|floatformat:2 }}</td>
-          <td style="text-align:right;">{{ item.discount_amount|floatformat:2 }}</td>
-          <td style="text-align:center;">{{ item.gst_percent|floatformat:0 }}</td>
           <td style="text-align:right;"><strong>{{ item.total_amount|floatformat:2 }}</strong></td>
         </tr>
         {% endfor %}
@@ -159,8 +155,6 @@
           {% for i in "12345" %}
             {% if forloop.counter > sale.items.count %}
             <tr style="height:20px;">
-              <td></td>
-              <td></td>
               <td></td>
               <td></td>
               <td></td>
@@ -192,27 +186,6 @@
             <tr>
               <td style="font-weight:700; border-top:none; border-left:none;">Gross Total</td>
               <td style="text-align:right; border-top:none; border-right:none;">{{ sale.subtotal|floatformat:2 }}</td>
-            </tr>
-            <tr>
-              <td style="border-left:none;">Total Tax</td>
-              <td style="text-align:right; border-right:none;">{{ sale.gst_amount|floatformat:2 }}</td>
-            </tr>
-            <tr>
-              <td style="border-left:none;">CESS</td>
-              <td style="text-align:right; border-right:none;">0.00</td>
-            </tr>
-            <tr>
-              <td style="border-left:none;">
-                Discount
-                {% if sale.discount_percent > 0 %}({{ sale.discount_percent }}%){% endif %}
-              </td>
-              <td style="text-align:right; border-right:none;">
-                {% if sale.discount_flat > 0 or sale.discount_percent > 0 %}
-                -{{ sale.discount_flat|floatformat:2 }}
-                {% else %}
-                0.00
-                {% endif %}
-              </td>
             </tr>
             <tr>
               <td style="border-left:none;">Round Off</td>
